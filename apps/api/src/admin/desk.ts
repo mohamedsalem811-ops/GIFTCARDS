@@ -288,8 +288,19 @@ export class DeskService {
 
   async log(page: number, actor: string): Promise<Page<AuditView>> {
     const total = (await this.db.one<{ n: number }>(`SELECT count(*)::int n FROM audit_log WHERE $1='' OR actor=$1`, [actor]))!.n;
-    const rows = await this.db.query<{ id: bigint; actor: string; action: string; target: string | null; data: Record<string, unknown>; at: Date }>(
-      `SELECT * FROM audit_log WHERE $1='' OR actor=$1 ORDER BY id DESC LIMIT 50 OFFSET $2`, [actor, (page - 1) * 50]);
+    const rows = await this.db.query<{ id: bigint; actor: string; action: string; target: string | null; about: string | null; data: Record<string, unknown>; at: Date }>(
+      // The log keeps ids. Names are looked up when it is read, so they are never frozen in it.
+      `SELECT l.*, CASE
+          WHEN l.action LIKE 'refund.%' OR l.target LIKE 'WRONG_AMOUNT:%' OR l.target LIKE 'SUPPLIER_REFUSED:%' OR l.action IN ('payment.wrong-amount','supplier.refused','supplier.ask-again') THEN
+            (SELECT 'LC-' || o.number FROM orders o WHERE o.id = COALESCE(
+              (SELECT order_id FROM refunds WHERE id=k.id), (SELECT order_id FROM payment_attempts WHERE id=k.id), (SELECT order_id FROM order_items WHERE id=k.id), k.id))
+          WHEN l.action LIKE 'customer.%' THEN (SELECT COALESCE(c.phone, (SELECT o.first_name || ' ' || o.last_name FROM orders o WHERE o.buyer_id=c.id ORDER BY o.number DESC LIMIT 1)) FROM customers c WHERE c.id=k.id)
+          WHEN l.action = 'margin.product' OR l.target LIKE 'PRODUCT_MARGIN:%' THEN (SELECT b.name || ' ' || p.region FROM products p JOIN brands b ON b.id=p.brand_id WHERE p.id=k.id)
+          WHEN l.action = 'margin.category' OR l.target LIKE 'CATEGORY_MARGIN:%' THEN (SELECT name_ar FROM categories WHERE code=split_part(l.target, ':', 2) OR code=l.target)
+          WHEN l.action LIKE 'method.%' OR l.target LIKE 'FEE:%' THEN (SELECT name_ar FROM payment_methods WHERE code=split_part(l.target, ':', 2) OR code=l.target)
+        END about
+       FROM (SELECT * FROM audit_log WHERE $1='' OR actor=$1 ORDER BY id DESC LIMIT 50 OFFSET $2) l
+       LEFT JOIN LATERAL (SELECT substring(l.target FROM '[0-9a-f]{8}-[0-9a-f-]{27}$')::uuid id) k ON true ORDER BY l.id DESC`, [actor, (page - 1) * 50]);
     return { rows: rows.map(r => ({ ...r, id: Number(r.id), at: r.at.toISOString() })), total, page, pages: Math.max(1, Math.ceil(total / 50)) };
   }
 }

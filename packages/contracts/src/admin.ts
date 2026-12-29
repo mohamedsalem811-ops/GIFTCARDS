@@ -208,6 +208,8 @@ export interface AuditView {
   actor: string;
   action: string;
   target: string | null;
+  /** The name of the target, when it is an id. */
+  about: string | null;
   data: Record<string, unknown>;
   at: string;
 }

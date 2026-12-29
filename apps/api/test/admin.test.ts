@@ -470,6 +470,16 @@ describe('people', () => {
     expect((await call('POST', 'staff', owner.cookie, { login: 'phone.lost', name: 'Again', role: 'OWNER' })).code).toBe('LOGIN_TAKEN');
   });
 
+  it('names the order, the person or the product in the log instead of an id', async () => {
+    const { body } = await call('GET', 'log', owner.cookie);
+    const all = body.rows as { action: string; target: string | null; about: string | null }[];
+    for (let p = 2; p <= body.pages; p++) all.push(...(await call('GET', `log?page=${p}`, owner.cookie)).body.rows);
+    const ids = all.filter(r => /[0-9a-f]{8}-[0-9a-f-]{27}$/.test(r.target ?? ''));
+    expect(ids.length).toBeGreaterThan(3);
+    expect(ids.filter(r => !r.about)).toEqual([]);
+    expect(all.some(r => r.action === 'refund.approve' && /^LC-\d+$/.test(r.about!))).toBe(true);
+  });
+
   it('never writes a setup link or a password in the log', async () => {
     const all = JSON.stringify((await s.db.query('SELECT * FROM audit_log')).map((r: { data: object; target: string }) => [r.data, r.target]));
     expect(all).not.toMatch(/setupToken|password|secret/i);

@@ -30,7 +30,8 @@ export class EzoneSimulator {
   webhookUrl: string | null = null;
   createCalls = 0;
   private server: Server | null = null;
-  private nextId = 1;
+  /** Its links are gone after a restart, but the shop still knows their numbers. A long-lived copy should start higher each time. */
+  nextId = 1;
   private nextTxn = 9000;
   url = '';
 
