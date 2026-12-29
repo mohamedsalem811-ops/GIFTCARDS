@@ -12,6 +12,7 @@ export interface OrderRow {
   id: string;
   number: bigint;
   buyer_id: string;
+  channel: 'WEB' | 'ANDROID' | 'IOS' | 'B2B';
   first_name: string;
   last_name: string;
   phone: string;

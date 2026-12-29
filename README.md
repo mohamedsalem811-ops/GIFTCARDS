@@ -43,6 +43,40 @@ Prints a link that works once, for 48 hours. It sets a password and an authentic
 - `API_URL` says where the API is, for running and for building. `PUBLIC_ADMIN_URL` in `.env` must be the panel's exact address, or the API refuses its changes.
 - Refunds to the original payment method are sent by hand in Ezone's own panel. Its reference is then written here.
 
+## Phone app
+
+`apps/mobile` is the Android app (Expo, React Native). The iPhone app will come from the same code.
+It is Arabic only, has the same look as the website with the snow and summer sea, and does the whole
+purchase: cards, cart, payment, orders and card codes.
+
+The app talks to one address, the website. It reaches the API through `/api/v1` there and takes the
+card pictures from it, so there is nothing else to point it at.
+
+```
+cd apps/mobile
+EXPO_PUBLIC_SITE_URL=http://<your computer's address>:3000 npx expo start
+```
+
+- `EXPO_PUBLIC_SITE_URL`: the website's address. Required. Must be `https` in a release.
+- `EXPO_PUBLIC_SUPPORT_URL`: where "contact us" goes, for example a WhatsApp link. Optional.
+
+How payment works: the app opens the Ezone page in the phone's browser tab. After paying, Ezone sends
+the customer to `/pay/<id>?app=1` on the website, which hands them back to the app
+(`leptiscard://pay/<id>`). The app then asks the server itself whether the money arrived, so it also
+works when the customer just closes the browser tab. The app's session token is kept in the phone's
+secure storage.
+
+Choices worth knowing:
+
+- The season drawings use the animation library and vector shapes rather than a separate graphics
+  engine, which keeps the app smaller. They stop when the phone is saving battery, when the customer
+  asked the phone for less motion, or when the customer turns them off.
+- The card, checkout, payment and order screens have no bottom bar, so their main button has the room.
+- The Android package name is `com.leptiscard.app`. It cannot change after the first store release.
+
+Checks: `pnpm --filter @leptis/mobile run typecheck`, and `npx expo export --platform android` to see
+that the Android bundle builds. Not built yet: push notifications, and the store release itself.
+
 ## Website settings
 
 Put these in `apps/web/.env.local`. All are optional. `API_URL` is also read while building.

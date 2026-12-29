@@ -1,3 +1,10 @@
 packages:
   - "apps/*"
   - "packages/*"
+
+# The drawing library in the phone app pulls in an old selector parser with known
+# slow-input bugs. The app never feeds it outside text, but we still take the fixed line.
+overrides:
+  "react-native-svg>css-select": "^7.0.0"
+  "domutils@<4.1.0": "^4.1.0"
+  "css-what@<8.1.0": "^8.1.0"

@@ -165,7 +165,8 @@ export class PaymentsService {
         return this.ezone.createLink({
           reference: a.reference, amountMinor: a.amount_minor, expiresAt: a.expires_at, methodIds: offered!.offered_methods,
           customer: { firstName: order.first_name, lastName: order.last_name, phone: order.phone },
-          redirectUrl: new URL(`/pay/${a.id}`, this.config.PUBLIC_WEB_URL).href,
+          // An order from the app comes back to a page that hands the customer over to the app.
+          redirectUrl: new URL(`/pay/${a.id}${order.channel === 'WEB' ? '' : '?app=1'}`, this.config.PUBLIC_WEB_URL).href,
         });
       });
       if (!link.link) throw new EzoneError('UNAVAILABLE', true, 'link has no address');

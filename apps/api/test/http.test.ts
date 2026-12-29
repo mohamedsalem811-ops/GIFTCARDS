@@ -44,6 +44,27 @@ describe('http', () => {
     expect(code.headers['cache-control']).toBe('no-store');
   });
 
+  it('sends an app customer back to the app after paying, and a website customer to the website', async () => {
+    const c = await card(s, 'netflix-us', 25);
+    const back = async (headers: Record<string, string>) => {
+      const cookie = await visit();
+      const o = await call('POST', '/v1/orders', { cookie, body: { ...basket([c]), phone: '0912345678' }, headers: { 'idempotency-key': randomUUID(), ...headers } });
+      expect(o.status).toBe(201);
+      const pay = await call('POST', `/v1/orders/${o.body.id}/payments`, { cookie, body: { method: 'EZONE' } });
+      const row = await s.db.one<{ channel: string }>('SELECT channel FROM orders WHERE id=$1', [o.body.id]);
+      return { channel: row!.channel, url: s.sim.byReference(await reference(s, o.body.id))!.redirectUrl, id: pay.body.paymentId as string };
+    };
+    const app = await back({ 'x-leptis-app': 'android' });
+    expect(app.channel).toBe('ANDROID');
+    expect(app.url).toMatch(new RegExp(`/pay/${app.id}\\?app=1$`));
+    expect((await back({ 'x-leptis-app': 'ios' })).channel).toBe('IOS');
+    const web = await back({});
+    expect(web.channel).toBe('WEB');
+    expect(web.url).toMatch(new RegExp(`/pay/${web.id}$`));
+    // A made-up name is a website order, never a wholesale one.
+    expect((await back({ 'x-leptis-app': 'b2b' })).channel).toBe('WEB');
+  });
+
   it('refuses a changed notification', async () => {
     const hook = s.sim.webhook('LC-1-1', 5);
     const r = await call('POST', '/webhooks/ezone', { body: hook.body.replace('LC-1-1', 'LC-1-2'), headers: { 'content-type': 'application/json', 'x-signature': hook.signature } });

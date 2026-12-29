@@ -81,8 +81,10 @@ class ShopController {
   }
 
   @Post('orders')
-  async create(@Req() req: Request, @Headers('idempotency-key') key: string | undefined, @Body() body: unknown) {
-    return this.s.orders.create(await signedIn(this.s, req), key ?? '', parse(createOrder, body));
+  async create(@Req() req: Request, @Headers('idempotency-key') key: string | undefined, @Headers('x-leptis-app') app: string | undefined, @Body() body: unknown) {
+    // Our own apps say which one they are. It decides where the payment page sends the customer back.
+    const channel = app === 'android' ? 'ANDROID' : app === 'ios' ? 'IOS' : 'WEB';
+    return this.s.orders.create(await signedIn(this.s, req), key ?? '', parse(createOrder, body), channel);
   }
 
   @Get('orders')
