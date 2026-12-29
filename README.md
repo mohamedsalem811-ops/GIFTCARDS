@@ -93,7 +93,10 @@ another app is laid out like a phone. iPad and Android tablets turn freely; phon
 Builds: `eas.json` has three kinds. `simulator` is for an iPhone or iPad simulator and needs no Apple
 account, `preview` makes an Android file to install by hand and a test build for iPhone, and
 `production` makes the store files. Every build needs `EXPO_PUBLIC_SITE_URL` set to a real `https`
-address. To compile Android on your own machine: `npx expo prebuild --platform android`, then
+address. GitHub Actions compiles the Android app (`.github/workflows/android.yml`) each time the app changes, and
+keeps the file for 14 days under the run's Artifacts. It reads the website's address from the repository
+variable `APP_SITE_URL`. That file is signed with a test key: it installs by hand, and is not for Google
+Play. The app is linked to its Expo project by `extra.eas.projectId` in `app.json`. To compile Android on your own machine: `npx expo prebuild --platform android`, then
 `./gradlew assembleRelease` in `android/`. The `android/` and `ios/` folders are made by prebuild and
 are not kept in the repository.
 
