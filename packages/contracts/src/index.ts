@@ -37,6 +37,7 @@ export const startPayment = z.object({ method: z.enum(['EZONE', 'BALANCE']) });
 export const requestRefund = z.object({ destination: z.enum(['BALANCE', 'GATEWAY']) });
 /** The address Expo gives one installed app. */
 export const pushDevice = z.object({ token: z.string().regex(/^Expo(nent)?PushToken\[[A-Za-z0-9_-]{10,120}\]$/) });
+export const deleteAccount = z.object({ code: z.string().regex(/^\d{6}$/), balanceMinor: z.number().int().min(0).max(1_000_000_000_000) });
 export const requestOtp = z.object({ phone });
 export const verifyOtp = z.object({ phone, code: z.string().regex(/^\d{6}$/) });
 export const catalogQuery = z.object({

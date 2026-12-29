@@ -106,6 +106,7 @@ export function Account() {
           </>
         ))}
         {verified && <button type="button" className="btn line phone" style={{ marginTop: 24 }} onClick={leave}><LogOut size={18} />خروج</button>}
+        {verified && <p style={{ marginTop: 18, textAlign: 'center' }}><Link href="/account/delete" className="small muted" style={{ textDecoration: 'underline' }}>احذف حسابي</Link></p>}
       </div>
     </div>
   );

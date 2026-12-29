@@ -137,6 +137,7 @@ export default function Account() {
         </>
       ) : (error ? null : <Wait />))}
       {verified && <Btn kind="line" icon={LogOut} text="خروج" onPress={leave} style={{ marginTop: 24 }} />}
+      {verified && <Link href="/delete-account" asChild><Press accessibilityRole="link" style={{ padding: 14 }}><Txt size={14} color="m" center style={{ textDecorationLine: 'underline' }}>احذف حسابي</Txt></Press></Link>}
     </KeyboardAwareScrollView>
   );
 }

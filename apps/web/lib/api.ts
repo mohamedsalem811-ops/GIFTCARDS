@@ -45,6 +45,8 @@ const texts: Record<string, string> = {
   TOO_MANY_REQUESTS: 'استنى شوية وجرّب مرة ثانية.',
   CART_FULL: 'السلة فيها 10 بطاقات مختلفة، وهذا الحد.',
   QUANTITY_LIMIT: 'أكثر حاجة 10 من نفس البطاقة.',
+  ACCOUNT_BUSY: 'عندك طلب مازال يتنفذ ولا فلوس مازالت ما رجعتش. استنى لين يكمل وجرّب.',
+  BALANCE_CHANGED: 'رصيدك تبدّل. راجع المبلغ وجرّب مرة ثانية.',
   NOTHING_TO_REFUND: 'اخترت قبل كيف ترجع فلوسك.',
 };
 export const message = (e: unknown): string => (e instanceof ApiFail && texts[e.code]) || 'صارت مشكلة عندنا. جرّب مرة ثانية.';

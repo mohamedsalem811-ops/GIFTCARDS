@@ -7,7 +7,7 @@ import {
 } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
-import { cartItem, catalogQuery, createOrder, pushDevice, requestOtp, requestRefund, startPayment, verifyOtp } from '@leptis/contracts';
+import { cartItem, catalogQuery, createOrder, deleteAccount, pushDevice, requestOtp, requestRefund, startPayment, verifyOtp } from '@leptis/contracts';
 import type { LookView } from '@leptis/contracts';
 import { AdminController } from './admin/http.js';
 import type { Session } from './auth.js';
@@ -142,6 +142,21 @@ class ShopController {
   @Get('balance')
   async balance(@Req() req: Request) {
     return this.s.payments.balanceView(await signedIn(this.s, req));
+  }
+
+  /** Deleting an account takes two steps: this one sends a code to the account's own number. */
+  @Post('account/delete/code')
+  @HttpCode(200)
+  async askToDelete(@Req() req: Request) {
+    return this.s.auth.askToDelete(await signedIn(this.s, req));
+  }
+
+  @Post('account/delete')
+  @HttpCode(204)
+  async deleteAccount(@Req() req: Request, @Body() body: unknown, @Res({ passthrough: true }) res: Reply) {
+    const { code, balanceMinor } = parse(deleteAccount, body);
+    await this.s.auth.deleteAccount(await signedIn(this.s, req), code, balanceMinor);
+    res.clearCookie(COOKIE, { path: '/' });
   }
 
   @Get('gifts')

@@ -77,6 +77,13 @@ bought it. A notification never carries a card code. The text message still goes
   and real delivery needs the Firebase file for Android and the Apple push key. Both are set up with
   the first store build.
 
+Deleting an account: both stores ask for it, inside the app and at a web address. It is in the app's
+account screen and on the website at `/account/delete`. The customer is told what is lost, gets a code
+on the account's own number, and confirms. The number, sessions, cart and phone addresses are removed.
+Orders and the books stay, with no account that can open them. A leftover balance moves to
+`liability:balance:closed`, and the customer has to agree to its exact amount. Deleting waits while a
+card is on its way or money is not yet returned.
+
 On iPhone the payment page opens as a sheet inside the app, and the app closes it by itself once the
 payment has an answer.
 
@@ -89,8 +96,7 @@ Choices worth knowing:
 - The app ID is `com.leptiscard.app` on both Android and iPhone. It cannot change after the first store release.
 
 Checks: `pnpm --filter @leptis/mobile run typecheck`, and `npx expo export --platform android` (or `ios`)
-to see that the bundle builds. Not done yet: a run on real phones, the store releases, and an in-app
-"delete my account" choice, which both stores ask for.
+to see that the bundle builds. Not done yet: a run on real phones, and the store releases.
 
 ## Website settings
 

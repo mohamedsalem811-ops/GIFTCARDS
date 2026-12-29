@@ -77,6 +77,21 @@ describe('http', () => {
     expect(await s.db.one('SELECT 1 FROM push_devices WHERE token=$1', [token])).toBeNull();
   });
 
+  it('deletes an account in two steps and signs the browser out', async () => {
+    const phone = '+218915550001';
+    const guest = await visit();
+    await call('POST', '/v1/session/code', { body: { phone } });
+    const sent = () => /\d{6}/.exec(s.texts.findLast(t => t.phone === phone)!.text)![0];
+    const cookie = String((await call('POST', '/v1/session/verify', { cookie: guest, body: { phone, code: sent() } })).headers['set-cookie']).split(';')[0]!;
+    expect((await call('POST', '/v1/account/delete/code', { cookie: await visit() })).status).toBe(403);
+    expect((await call('POST', '/v1/account/delete/code', { cookie })).body).toEqual({ balanceMinor: 0 });
+    expect((await call('POST', '/v1/account/delete', { cookie, body: { code: 'abc', balanceMinor: 0 } })).status).toBe(422);
+    const done = await call('POST', '/v1/account/delete', { cookie, body: { code: sent(), balanceMinor: 0 } });
+    expect(done.status).toBe(204);
+    expect(String(done.headers['set-cookie'])).toMatch(/lc_session=;/);
+    expect((await call('GET', '/v1/orders', { cookie })).status).toBe(401);
+  });
+
   it('refuses a changed notification', async () => {
     const hook = s.sim.webhook('LC-1-1', 5);
     const r = await call('POST', '/webhooks/ezone', { body: hook.body.replace('LC-1-1', 'LC-1-2'), headers: { 'content-type': 'application/json', 'x-signature': hook.signature } });
