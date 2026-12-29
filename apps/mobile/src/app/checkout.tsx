@@ -14,6 +14,7 @@ import { api, ApiFail, message, site } from '@/lib/api';
 import { face, logoSize, lyd, region } from '@/lib/format';
 import { startPayment } from '@/lib/pay';
 import { useShop } from '@/lib/shop';
+import { COLUMN, useScreen } from '@/lib/screen';
 import { EASE, useT } from '@/theme';
 
 interface Line { variantId: string; slug: string; name: string; region: string; imageKey: string | null; currency: string; faceMinor: number; quantity: number; unitMinor: number | null }
@@ -40,6 +41,7 @@ export default function Checkout() {
   const { c } = useT();
   const router = useRouter();
   const bottom = useSafeAreaInsets().bottom;
+  const side = useScreen().side(COLUMN);
   const params = useLocalSearchParams<{ card?: string; v?: string; q?: string }>();
   const { cart, open, verified, reload } = useShop();
   const [now, setNow] = useState<Line | null>(null);
@@ -120,7 +122,7 @@ export default function Checkout() {
       <Bar title="الدفع" />
       {!lines ? (error ? <Empty icon={CircleAlert} title="ما قدرناش نفتحو الدفع" text={error} /> : <Wait />) : (
         <>
-          <KeyboardAwareScrollView bottomOffset={24} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 24, gap: 14 }}>
+          <KeyboardAwareScrollView bottomOffset={24} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: side, paddingBottom: 24, gap: 14 }}>
             <View style={{ padding: 14, borderRadius: 20, borderWidth: 1, borderColor: c.l, backgroundColor: c.p, gap: 14 }}>
               {lines.map(l => (
                 <View key={l.variantId + l.faceMinor} style={{ flexDirection: 'row', gap: 14, alignItems: 'center' }}>
@@ -168,7 +170,7 @@ export default function Checkout() {
             <Note icon={Clock}>السعر محجوز لك 10 دقائق لما تبدا الدفع، حتى لو تغيّر سعر الدولار.</Note>
             <Txt size={14} color="m">بالضغط على الدفع توافق على <Link href="/terms" style={{ textDecorationLine: 'underline' }}>الشروط</Link>{accounts.length > 0 ? `، وتأكد إن حسابك ${accounts.join(' و')}` : ''}.</Txt>
           </KeyboardAwareScrollView>
-          <View style={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: bottom + 12, gap: 10, backgroundColor: c.p, borderTopWidth: 1, borderTopColor: c.l }}>
+          <View style={{ paddingHorizontal: side, paddingTop: 12, paddingBottom: bottom + 12, gap: 10, backgroundColor: c.p, borderTopWidth: 1, borderTopColor: c.l }}>
             <Sum label="الإجمالي" minor={total} />
             <Btn big text={total === null ? 'في بطاقة كمّلت' : `ادفع ${lyd(total)} د.ل`} disabled={total === null || going || (way === 'EZONE' && !ezone)} onPress={submit} />
           </View>

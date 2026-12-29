@@ -10,6 +10,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { site } from '@/lib/api';
 import { cardPath, lyd, region } from '@/lib/format';
+import { COLUMN, useScreen } from '@/lib/screen';
 import { type ColorName, EASE, font, useT } from '@/theme';
 
 /** In the browser build used for testing, Latin names would otherwise sit on the left. Android already aligns them with the Arabic. */
@@ -69,9 +70,10 @@ export function Bar({ title, back }: { title: string; back?: () => void }) {
   const router = useRouter();
   const top = useSafeAreaInsets().top;
   const leave = back ?? (() => (router.canGoBack() ? router.back() : router.replace('/')));
+  const side = useScreen().side(COLUMN);
   return (
     <View style={{ paddingTop: top, backgroundColor: c.bg }}>
-      <View style={{ height: 58, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 6 }}>
+      <View style={{ height: 58, flexDirection: 'row', alignItems: 'center', paddingHorizontal: side - 10 }}>
         <IconBtn icon={ArrowRight} label="رجوع" onPress={leave} />
         <Txt w="s" size={19} numberOfLines={1} style={{ flex: 1, marginHorizontal: 4 }} accessibilityRole="header">{title}</Txt>
         <ThemeBtn />

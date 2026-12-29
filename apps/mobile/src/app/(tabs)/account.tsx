@@ -10,6 +10,7 @@ import { Login } from '@/components/login';
 import { Btn, CardImg, Empty, Note, Press, ThemeBtn, Txt, Wait } from '@/components/ui';
 import { api, message } from '@/lib/api';
 import { day, face, lyd } from '@/lib/format';
+import { useScreen } from '@/lib/screen';
 import { useShop } from '@/lib/shop';
 import { type ColorName, useT } from '@/theme';
 
@@ -48,10 +49,13 @@ export default function Account() {
   const pull = async () => { setPulling(true); await load(); setPulling(false); };
   const leave = async () => { await signOut(); setOrders(null); setGifts([]); setBalance(null); void load(); };
 
+  const screen = useScreen(true);
+  const side = screen.side(760);
+  const tiles = screen.grid(760, 150);
   const cards = (orders ?? []).flatMap(o => o.items.filter(i => i.status === 'DELIVERED').map(i => ({ o, i })));
   const panel = { padding: 16, borderRadius: 22, borderWidth: 1, borderColor: c.l, backgroundColor: c.p } as const;
   return (
-    <KeyboardAwareScrollView style={{ flex: 1, backgroundColor: c.bg }} bottomOffset={24} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: top + 6, paddingHorizontal: 16, paddingBottom: 30 }}
+    <KeyboardAwareScrollView style={{ flex: 1, backgroundColor: c.bg }} bottomOffset={24} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: top + 6, paddingHorizontal: side, paddingBottom: 30 }}
       refreshControl={<RefreshControl refreshing={pulling} onRefresh={pull} tintColor={c.o} colors={[c.o]} />}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', height: 54 }}>
         <Txt w="s" size={21} accessibilityRole="header">حسابي</Txt><View style={{ marginEnd: -10 }}><ThemeBtn /></View>
@@ -101,9 +105,9 @@ export default function Account() {
             </View>
           ))}
           {cards.length === 0 && gifts.length === 0 && <Empty icon={Ticket} title="ما عندكش بطاقات" text="أي بطاقة تشريها تلقاها هنا مع كودها." />}
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: 16, columnGap: 12 }}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: 16, columnGap: tiles.gap }}>
             {cards.map(({ o, i }) => (
-              <View key={i.id} style={{ width: '48%', flexGrow: 1, maxWidth: '48.5%' }}>
+              <View key={i.id} style={{ width: tiles.w }}>
                 <Link href={`/order/${o.id}`} asChild>
                   <Press accessibilityRole="link">
                     <CardImg k={i.imageKey} name={i.name} width="100%" radius={12} />

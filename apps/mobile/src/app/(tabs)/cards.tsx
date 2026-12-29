@@ -8,6 +8,7 @@ import { Search } from '@/components/search';
 import { Btn, Empty, Press, ThemeBtn, Tile, Txt, Wait } from '@/components/ui';
 import { message, site } from '@/lib/api';
 import { plain, region } from '@/lib/format';
+import { BROWSE, useScreen } from '@/lib/screen';
 import { useShop } from '@/lib/shop';
 import { useT } from '@/theme';
 
@@ -44,6 +45,9 @@ export default function Store() {
   }, [products, cat, place, q]);
   const clear = () => { setCat(''); setPlace(''); setQ(''); };
 
+  const screen = useScreen(true);
+  const side = screen.side(BROWSE);
+  const tiles = screen.grid(BROWSE, 168);
   const row = (children: ReactNode) => <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -16 }} contentContainerStyle={{ paddingHorizontal: 16, gap: 8 }} keyboardShouldPersistTaps="handled">{children}</ScrollView>;
   const head = (
     <View style={{ gap: 12, paddingBottom: 14 }}>
@@ -63,9 +67,11 @@ export default function Store() {
   );
   return (
     <FlatList
-      style={{ flex: 1, backgroundColor: c.bg }} contentContainerStyle={{ paddingTop: top + 6, paddingHorizontal: 16, paddingBottom: 30 }}
-      data={hits} numColumns={2} keyExtractor={p => p.id} keyboardShouldPersistTaps="handled" ListHeaderComponent={head}
-      renderItem={({ item, index }) => <View style={{ width: '50%', marginBottom: 18, paddingStart: index % 2 ? 6 : 0, paddingEnd: index % 2 ? 0 : 6 }}><Tile p={item} /></View>}
+      style={{ flex: 1, backgroundColor: c.bg }} contentContainerStyle={{ paddingTop: top + 6, paddingHorizontal: side, paddingBottom: 30 }}
+      // The list has to be made again when the number of columns changes, for example when a tablet is turned.
+      key={tiles.n} data={hits} numColumns={tiles.n} keyExtractor={p => p.id} keyboardShouldPersistTaps="handled" ListHeaderComponent={head}
+      columnWrapperStyle={{ gap: tiles.gap }}
+      renderItem={({ item }) => <View style={{ width: tiles.w, marginBottom: 18 }}><Tile p={item} /></View>}
       refreshControl={<RefreshControl refreshing={pulling} onRefresh={pull} tintColor={c.o} colors={[c.o]} />}
       ListEmptyComponent={products === null
         ? (error ? <Empty icon={WifiOff} title="ما قدرناش نفتحو المتجر" text={error}><Btn text="جرّب مرة ثانية" onPress={load} /></Empty> : <Wait />)

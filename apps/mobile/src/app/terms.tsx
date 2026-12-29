@@ -1,6 +1,7 @@
 import { ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Bar, Txt } from '@/components/ui';
+import { COLUMN, useScreen } from '@/lib/screen';
 import { useT } from '@/theme';
 
 const parts = [
@@ -15,10 +16,11 @@ const parts = [
 export default function Terms() {
   const { c } = useT();
   const bottom = useSafeAreaInsets().bottom;
+  const side = useScreen().side(COLUMN);
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       <Bar title="الشروط والاسترجاع" />
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: bottom + 24, gap: 18 }}>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: side, paddingBottom: bottom + 24, gap: 18 }}>
         {parts.map(([t, b]) => <View key={t}><Txt w="b" size={19} accessibilityRole="header">{t}</Txt><Txt color="m">{b}</Txt></View>)}
       </ScrollView>
     </View>

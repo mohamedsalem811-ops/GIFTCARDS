@@ -10,6 +10,7 @@ import { Bar, Btn, Empty, Note, Txt, Wait } from '@/components/ui';
 import { api, ApiFail, message } from '@/lib/api';
 import { digits, lyd } from '@/lib/format';
 import { useShop } from '@/lib/shop';
+import { COLUMN, useScreen } from '@/lib/screen';
 import { useT } from '@/theme';
 
 const lost = [
@@ -23,6 +24,7 @@ export default function DeleteAccount() {
   const { c } = useT();
   const router = useRouter();
   const bottom = useSafeAreaInsets().bottom;
+  const side = useScreen().side(COLUMN);
   const { verified, signOut } = useShop();
   const [balance, setBalance] = useState<number | null>(null);
   const [sent, setSent] = useState(false);
@@ -59,7 +61,7 @@ export default function DeleteAccount() {
       ) : verified === false ? (
         <Empty icon={CircleAlert} title="ما عندكش حساب مفتوح" text="ادخل برقمك من «حسابي» الأول."><Link href="/account" replace asChild><Btn text="حسابي" /></Link></Empty>
       ) : balance === null && !error ? <Wait /> : (
-        <KeyboardAwareScrollView bottomOffset={24} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: bottom + 24, gap: 14 }}>
+        <KeyboardAwareScrollView bottomOffset={24} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: side, paddingBottom: bottom + 24, gap: 14 }}>
           <Txt w="b" size={22} accessibilityRole="header">قبل ما تحذف حسابك</Txt>
           <View style={{ gap: 10 }}>
             {lost.map(t => <View key={t} style={{ flexDirection: 'row', gap: 10 }}><Txt color="m">•</Txt><Txt style={{ flex: 1 }}>{t}</Txt></View>)}

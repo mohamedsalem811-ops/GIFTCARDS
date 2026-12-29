@@ -11,6 +11,7 @@ import { api, ApiFail, message, notMine, supportUrl } from '@/lib/api';
 import { face, lyd } from '@/lib/format';
 import { closePaymentPage, startPayment } from '@/lib/pay';
 import { useShop } from '@/lib/shop';
+import { COLUMN, useScreen } from '@/lib/screen';
 import { BOTH, useT } from '@/theme';
 
 type State = 'wait' | 'late' | 'fail' | 'review' | 'done' | 'lost';
@@ -65,6 +66,7 @@ export default function Verify() {
   const { c } = useT();
   const router = useRouter();
   const bottom = useSafeAreaInsets().bottom;
+  const side = useScreen().side(COLUMN);
   const { id } = useLocalSearchParams<{ id: string }>();
   const { reload } = useShop();
   const [state, setState] = useState<State>('wait');
@@ -132,7 +134,7 @@ export default function Verify() {
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       <Bar title="الدفع" back={() => router.replace('/')} />
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 22, paddingBottom: 24, gap: 14 }}>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: side, paddingTop: 22, paddingBottom: 24, gap: 14 }}>
         <View accessibilityLiveRegion="polite" style={{ alignItems: 'center', marginBottom: 8 }}>
           {art}
           <Txt w="b" size={25} center style={{ marginTop: 14 }} accessibilityRole="header">{title}</Txt>
@@ -143,7 +145,7 @@ export default function Verify() {
         {state === 'fail' && <Note icon={CircleAlert}>لو انخصم منك المبلغ، ما تدفعش مرة ثانية. نقعدو نتأكدو من الدفعة يوم كامل، وتلقاها في «طلباتي».</Note>}
         {error ? <Note icon={CircleAlert} alert>{error}</Note> : null}
       </ScrollView>
-      <View style={{ paddingHorizontal: 16, paddingBottom: bottom + 14, gap: 10 }}>
+      <View style={{ paddingHorizontal: side, paddingBottom: bottom + 14, gap: 10 }}>
         {state === 'fail' && order && (error ? <Link href={`/card/${order.items[0]!.productSlug}`} replace asChild><Btn big text="افتح البطاقة" /></Link> : <Btn big text="جرّب مرة ثانية" onPress={retry} />)}
         {(state === 'fail' || state === 'review') && supportUrl && <Btn big kind="line" text="تواصل معانا" onPress={() => { void Linking.openURL(supportUrl!); }} />}
         {(state === 'wait' || state === 'late') && <Btn big kind={state === 'wait' ? 'line' : 'main'} text="تأكد توّا" disabled={busy} onPress={ask} />}

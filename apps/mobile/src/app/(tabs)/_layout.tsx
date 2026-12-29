@@ -4,14 +4,15 @@ import { Pressable, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Txt } from '@/components/ui';
+import { RAIL, useScreen } from '@/lib/screen';
 import { useShop } from '@/lib/shop';
 import { EASE, useT } from '@/theme';
 
-function Tab({ icon: Icon, text, badge, isFocused, ref: _ref, ...rest }: TabTriggerSlotProps & { icon: LucideIcon; text: string; badge?: number }) {
+function Tab({ icon: Icon, text, badge, side, isFocused, ref: _ref, ...rest }: TabTriggerSlotProps & { icon: LucideIcon; text: string; badge?: number; side?: boolean }) {
   const { c } = useT();
   const tone = isFocused ? c.ol : c.m;
   return (
-    <Pressable {...rest} accessibilityRole="tab" accessibilityState={{ selected: Boolean(isFocused) }} accessibilityLabel={badge ? `${text}، فيها ${badge}` : text} style={{ flex: 1, height: 62, alignItems: 'center', justifyContent: 'center', gap: 1 }}>
+    <Pressable {...rest} accessibilityRole="tab" accessibilityState={{ selected: Boolean(isFocused) }} accessibilityLabel={badge ? `${text}، فيها ${badge}` : text} style={[{ height: 62, alignItems: 'center', justifyContent: 'center', gap: 1 }, side ? { height: 74 } : { flex: 1 }]}>
       <View>
         <Icon size={23} color={tone} />
         {badge ? (
@@ -30,16 +31,20 @@ function Tab({ icon: Icon, text, badge, isFocused, ref: _ref, ...rest }: TabTrig
 export default function Layout() {
   const { c } = useT();
   const { count } = useShop();
-  const bottom = useSafeAreaInsets().bottom;
-  return (
-    <Tabs>
-      <TabSlot />
-      <TabList style={{ flexDirection: 'row', paddingBottom: bottom, backgroundColor: c.p, borderTopWidth: 1, borderTopColor: c.l }}>
-        <TabTrigger name="index" href="/" asChild><Tab icon={Store} text="المتجر" /></TabTrigger>
-        <TabTrigger name="cards" href="/cards" asChild><Tab icon={LayoutGrid} text="الأقسام" /></TabTrigger>
-        <TabTrigger name="cart" href="/cart" asChild><Tab icon={ShoppingCart} text="السلة" badge={count} /></TabTrigger>
-        <TabTrigger name="account" href="/account" asChild><Tab icon={UserRound} text="حسابي" /></TabTrigger>
-      </TabList>
-    </Tabs>
+  const { top, bottom } = useSafeAreaInsets();
+  const { wide } = useScreen();
+  // On a tablet the tabs stand at the side, where the thumb is. The list comes first so it sits at the start edge.
+  const list = (
+    <TabList key="list" style={wide
+      ? { flexDirection: 'column', justifyContent: 'flex-start', width: RAIL, paddingTop: top + 14, gap: 4, backgroundColor: c.p, borderEndWidth: 1, borderEndColor: c.l }
+      : { flexDirection: 'row', paddingBottom: bottom, backgroundColor: c.p, borderTopWidth: 1, borderTopColor: c.l }}>
+      <TabTrigger name="index" href="/" asChild><Tab side={wide} icon={Store} text="المتجر" /></TabTrigger>
+      <TabTrigger name="cards" href="/cards" asChild><Tab side={wide} icon={LayoutGrid} text="الأقسام" /></TabTrigger>
+      <TabTrigger name="cart" href="/cart" asChild><Tab side={wide} icon={ShoppingCart} text="السلة" badge={count} /></TabTrigger>
+      <TabTrigger name="account" href="/account" asChild><Tab side={wide} icon={UserRound} text="حسابي" /></TabTrigger>
+    </TabList>
   );
+  // The page area takes the room that is left and never grows past it, however long the page is.
+  const slot = <TabSlot key="slot" style={{ flex: 1, minWidth: 0, minHeight: 0 }} />;
+  return <Tabs style={{ flex: 1, flexDirection: wide ? 'row' : 'column' }}>{wide ? [list, slot] : [slot, list]}</Tabs>;
 }

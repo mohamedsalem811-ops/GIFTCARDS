@@ -87,6 +87,7 @@ const SEA = {
   night: { a: '#2F4F9E', b: '#223E85', c: '#182E68', c2: '#0F1F4A', foam: 'rgba(196,214,255,.55)', glint: '#FFF3CF', drop: '#C9D9FF', orb: '#FFF3CF', halo: 'rgba(255,243,207,.07)' },
 };
 const H = 286, LEVEL = H - 62;
+export const SEA_H = H;
 
 /** One band of water, drawn two screens wide and slid sideways for ever. */
 function Water({ width, top, waves, tall, fill, foam, time, live, back }: { width: number; top: number; waves: number; tall: number; fill: string; foam: string; time: number; live: boolean; back?: boolean }) {

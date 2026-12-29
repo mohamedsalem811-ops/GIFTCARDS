@@ -9,6 +9,7 @@ import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { PushTaps } from '@/components/push';
 import { ShopProvider } from '@/lib/shop';
+import { holdPhonesUpright } from '@/lib/turn';
 import { ThemeProvider, useT } from '@/theme';
 
 void SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -30,6 +31,8 @@ function Pages() {
     </>
   );
 }
+
+holdPhonesUpright();
 
 export default function Root() {
   const [ready, failed] = useFonts({ IBMPlexSansArabic_400Regular, IBMPlexSansArabic_500Medium, IBMPlexSansArabic_600SemiBold, IBMPlexSansArabic_700Bold });

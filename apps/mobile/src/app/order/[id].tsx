@@ -12,12 +12,14 @@ import { api, ApiFail, message, notMine, supportUrl } from '@/lib/api';
 import { face, lyd } from '@/lib/format';
 import { startPayment } from '@/lib/pay';
 import { useShop } from '@/lib/shop';
+import { COLUMN, useScreen } from '@/lib/screen';
 import { useT } from '@/theme';
 
 export default function Order() {
   const { c } = useT();
   const router = useRouter();
   const bottom = useSafeAreaInsets().bottom;
+  const side = useScreen().side(COLUMN);
   const { id } = useLocalSearchParams<{ id: string }>();
   const { verified, open } = useShop();
   const [o, setOrder] = useState<OrderView | null>(null);
@@ -72,7 +74,7 @@ export default function Order() {
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       <Bar title="الطلب" />
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: bottom + 24, gap: 14 }} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={{ paddingHorizontal: side, paddingBottom: bottom + 24, gap: 14 }} keyboardShouldPersistTaps="handled">
         <View style={{ alignItems: 'center', paddingVertical: 8 }} accessibilityLiveRegion="polite">
           {delivered > 0 && o.status === 'COMPLETED' ? <Tick size={54} /> : o.status === 'COMPLETED' ? <CircleAlert size={46} color={c.ol} /> : <Clock size={46} color={c.ol} />}
           <Txt w="b" size={24} center style={{ marginTop: 8 }} accessibilityRole="header">{title}</Txt>

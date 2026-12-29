@@ -45,7 +45,8 @@ Prints a link that works once, for 48 hours. It sets a password and an authentic
 
 ## Phone app
 
-`apps/mobile` is the phone app (Expo, React Native). One code base makes both the Android app and the iPhone app.
+`apps/mobile` is the phone and tablet app (Expo, React Native). One code base makes the Android app (phones,
+tablets, foldables) and the iOS app (iPhone and iPad).
 It is Arabic only, has the same look as the website with the snow and summer sea, and does the whole
 purchase: cards, cart, payment, orders and card codes.
 
@@ -84,6 +85,18 @@ Orders and the books stay, with no account that can open them. A leftover balanc
 `liability:balance:closed`, and the customer has to agree to its exact amount. Deleting waits while a
 card is on its way or money is not yet returned.
 
+Tablets: the same pages are used everywhere and only the window's width decides the layout
+(`src/lib/screen.ts`). From 700 wide the tabs move to the side, the card grids take three to five
+columns, and forms and reading pages stay in a middle column. A tablet that shares its screen with
+another app is laid out like a phone. iPad and Android tablets turn freely; phones stay upright.
+
+Builds: `eas.json` has three kinds. `simulator` is for an iPhone or iPad simulator and needs no Apple
+account, `preview` makes an Android file to install by hand and a test build for iPhone, and
+`production` makes the store files. Every build needs `EXPO_PUBLIC_SITE_URL` set to a real `https`
+address. To compile Android on your own machine: `npx expo prebuild --platform android`, then
+`./gradlew assembleRelease` in `android/`. The `android/` and `ios/` folders are made by prebuild and
+are not kept in the repository.
+
 On iPhone the payment page opens as a sheet inside the app, and the app closes it by itself once the
 payment has an answer.
 
@@ -96,7 +109,8 @@ Choices worth knowing:
 - The app ID is `com.leptiscard.app` on both Android and iPhone. It cannot change after the first store release.
 
 Checks: `pnpm --filter @leptis/mobile run typecheck`, and `npx expo export --platform android` (or `ios`)
-to see that the bundle builds. Not done yet: a run on real phones, and the store releases.
+to see that the bundle builds. The Android app has been compiled into a real release file this way. Not done
+yet: an iOS compile (it needs a Mac or the Expo build service), a run on real devices, and the store releases.
 
 ## Website settings
 

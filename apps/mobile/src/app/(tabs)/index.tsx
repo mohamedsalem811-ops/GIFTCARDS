@@ -1,14 +1,15 @@
 import { Link, useRouter } from 'expo-router';
 import { ChevronDown, Clapperboard, CreditCard, Gamepad2, Gift, LayoutGrid, type LucideIcon, MousePointerClick, Smartphone, Snowflake, TicketCheck, Waves, WifiOff } from 'lucide-react-native';
-import { useCallback, useEffect, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useState } from 'react';
 import { RefreshControl, ScrollView, View } from 'react-native';
 import Animated, { useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, G, Path } from 'react-native-svg';
 import { Search } from '@/components/search';
-import { Decor, Sea, Snow, SnowCap } from '@/components/season';
+import { Decor, Sea, SEA_H, Snow, SnowCap } from '@/components/season';
 import { Btn, CardImg, Empty, IconBtn, Logo, Press, ThemeBtn, Tile, Txt, Wait } from '@/components/ui';
 import { message } from '@/lib/api';
+import { BROWSE, useScreen } from '@/lib/screen';
 import { useShop } from '@/lib/shop';
 import { EASE, useFlag, useT } from '@/theme';
 
@@ -34,6 +35,13 @@ function Words({ sea }: { sea?: boolean }) {
       <Link href="/cards" asChild><Btn kind={sea ? 'hero' : 'ink'} text="تسوّق البطاقات" style={{ marginTop: 16, height: 46, alignSelf: 'flex-start' }} /></Link>
     </View>
   );
+}
+
+/** Draws a banner at its phone size and enlarges it as one piece, so the drawing keeps its proportions on a tablet. */
+function Zoom({ k, width, height, children }: { k: number; width: number; height: number; children: ReactNode }) {
+  if (k === 1) return <>{children}</>;
+  // Grown from the top middle, so it lands the same way in right-to-left and left-to-right.
+  return <View style={{ height: height * k, alignItems: 'center' }}><View style={{ width: width / k, transform: [{ scale: k }], transformOrigin: 'top' }}>{children}</View></View>;
 }
 
 function Hero({ snow }: { snow: boolean }) {
@@ -72,6 +80,10 @@ export default function Home() {
   const { c } = useT();
   const router = useRouter();
   const top = useSafeAreaInsets().top;
+  const screen = useScreen(true);
+  const side = screen.side(BROWSE);
+  const tiles = screen.grid(BROWSE, 168);
+  const zoom = screen.wide ? Math.min(1.5, tiles.inner / 560) : 1;
   const { products, loadProducts, season } = useShop();
   const [on, setOn] = useFlag(`motion-${season}`);
   const [q, setQ] = useState('');
@@ -83,11 +95,13 @@ export default function Home() {
   const pull = async () => { setPulling(true); await load(); setPulling(false); };
   const search = () => { router.navigate({ pathname: '/cards', params: { q: q.trim() } }); setQ(''); };
   const store = (cat: string) => router.navigate({ pathname: '/cards', params: { c: cat } });
-  const best = products?.slice(0, 8) ?? [], rest = products?.slice(8, 13) ?? [];
+  // Whole rows only, whatever the width.
+  const shown = tiles.n === 2 ? 8 : tiles.n * 2;
+  const best = products?.slice(0, shown) ?? [], rest = products?.slice(shown, shown + 8) ?? [];
   const Motion = season === 'snow' ? Snowflake : Waves;
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
-      <ScrollView contentContainerStyle={{ paddingTop: top + 6, paddingHorizontal: 16, paddingBottom: 36 }} keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={pulling} onRefresh={pull} tintColor={c.o} colors={[c.o]} />}>
+      <ScrollView contentContainerStyle={{ paddingTop: top + 6, paddingHorizontal: side, paddingBottom: 36 }} keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={pulling} onRefresh={pull} tintColor={c.o} colors={[c.o]} />}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', height: 54 }}>
           <Logo />
           <View style={{ flexDirection: 'row', marginEnd: -10 }}>
@@ -96,7 +110,9 @@ export default function Home() {
           </View>
         </View>
         <View style={{ marginTop: 6, marginBottom: 14 }}><Search value={q} onChange={setQ} onSubmit={search} /></View>
-        {season === 'sea' ? <Decor instead={<Hero snow={false} />}><Sea on={on}><Words sea /></Sea></Decor> : <Hero snow={season === 'snow'} />}
+        <Zoom k={zoom} width={tiles.inner} height={season === 'sea' ? SEA_H : 212}>
+          {season === 'sea' ? <Decor instead={<Hero snow={false} />}><Sea on={on}><Words sea /></Sea></Decor> : <Hero snow={season === 'snow'} />}
+        </Zoom>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -16, marginTop: 14 }} contentContainerStyle={{ paddingHorizontal: 16, gap: 8 }}>
           {cats.map(([k, Icon, text]) => (
             <Press key={k} onPress={() => store(k)} accessibilityRole="link" style={{ height: 46, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 15, borderRadius: 13, borderWidth: 1, borderColor: c.l, backgroundColor: c.p }}>
@@ -108,7 +124,7 @@ export default function Home() {
         {best.length > 0 && (
           <>
             <Head title="الأكثر طلباً" more="الكل" />
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: 18, columnGap: 12 }}>{best.map(p => <View key={p.id} style={{ width: '48%', flexGrow: 1 }}><Tile p={p} /></View>)}{best.length % 2 === 1 && <View style={{ width: '48%', flexGrow: 1 }} />}</View>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: 18, columnGap: tiles.gap }}>{best.map(p => <View key={p.id} style={{ width: tiles.w }}><Tile p={p} /></View>)}</View>
           </>
         )}
         {rest.length > 0 && (
@@ -132,9 +148,9 @@ export default function Home() {
           </View>
         </View>
         <Head title="تشري في ثلاث خطوات" />
-        <View style={{ gap: 10 }}>
+        <View style={{ gap: 10, flexDirection: screen.wide ? 'row' : 'column' }}>
           {steps.map(([Icon, title, text], i) => (
-            <View key={title} style={{ flexDirection: 'row', gap: 14, padding: 16, borderRadius: 18, borderWidth: 1, borderColor: c.l, backgroundColor: c.p }}>
+            <View key={title} style={{ flex: screen.wide ? 1 : undefined, flexDirection: 'row', gap: 14, padding: 16, borderRadius: 18, borderWidth: 1, borderColor: c.l, backgroundColor: c.p }}>
               <Icon size={28} color={c.ol} />
               <View style={{ flex: 1 }}><Txt w="s">{i + 1}. {title}</Txt><Txt color="m" size={15}>{text}</Txt></View>
             </View>

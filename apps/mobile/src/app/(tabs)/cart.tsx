@@ -9,6 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Btn, CardImg, Empty, IconBtn, Press, Qty, Sum, ThemeBtn, thud, Txt, Wait, Where } from '@/components/ui';
 import { message } from '@/lib/api';
 import { face, lyd } from '@/lib/format';
+import { COLUMN, useScreen } from '@/lib/screen';
 import { useShop } from '@/lib/shop';
 import { useT } from '@/theme';
 import type { CartView } from '@leptis/contracts';
@@ -60,22 +61,23 @@ export default function Cart() {
   const router = useRouter();
   const top = useSafeAreaInsets().top;
   const { cart, setItem } = useShop();
+  const side = useScreen(true).side(COLUMN);
   const [error, setError] = useState('');
   const set = (i: Item, n: number) => { setError(''); setItem(i.variantId, i.faceMinor, n).catch(e => setError(message(e))); };
   const gone = cart?.items.some(i => i.unitMinor === null) ?? false;
   return (
     <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: top + 6 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', height: 54, paddingHorizontal: 16 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', height: 54, paddingHorizontal: side }}>
         <Txt w="s" size={21} accessibilityRole="header">السلة</Txt><View style={{ marginEnd: -10 }}><ThemeBtn /></View>
       </View>
       {!cart ? <Wait /> : cart.items.length === 0 ? (
         <Empty icon={ShoppingCart} title="سلتك فاضية"><Link href="/cards" asChild><Btn text="تسوّق البطاقات" /></Link></Empty>
       ) : (
         <>
-          <ScrollView contentContainerStyle={{ padding: 16, gap: 12 }}>
+          <ScrollView contentContainerStyle={{ padding: 16, paddingHorizontal: side, gap: 12 }}>
             {cart.items.map(i => <Row key={i.variantId + i.faceMinor} i={i} set={n => set(i, n)} />)}
           </ScrollView>
-          <View style={{ padding: 16, gap: 12, backgroundColor: c.p, borderTopWidth: 1, borderTopColor: c.l }}>
+          <View style={{ padding: 16, paddingHorizontal: side, gap: 12, backgroundColor: c.p, borderTopWidth: 1, borderTopColor: c.l }}>
             {error ? <Txt color="ol" accessibilityRole="alert">{error}</Txt> : null}
             <Sum label="الإجمالي" minor={cart.totalMinor} />
             <Btn big text={gone ? 'احذف البطاقة اللي كمّلت' : 'كمّل الدفع'} disabled={gone} onPress={() => router.push('/checkout')} />

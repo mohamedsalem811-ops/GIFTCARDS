@@ -9,6 +9,7 @@ import { Bar, Btn, CardImg, Empty, Press, Qty, Steps, tap, thud, Tile, Txt, Wait
 import { api, ApiFail, message, supportUrl } from '@/lib/api';
 import { face, lyd, region } from '@/lib/format';
 import { useShop } from '@/lib/shop';
+import { COLUMN, useScreen } from '@/lib/screen';
 import { EASE, useT } from '@/theme';
 
 function Fold({ title, open: first, children }: { title: string; open?: boolean; children: ReactNode }) {
@@ -28,6 +29,8 @@ export default function Card() {
   const { c } = useT();
   const router = useRouter();
   const bottom = useSafeAreaInsets().bottom;
+  const { side: sideOf, wide } = useScreen();
+  const side = sideOf(COLUMN);
   const still = useReducedMotion();
   const { slug } = useLocalSearchParams<{ slug: string }>();
   const { products, loadProducts, cart, count, setItem } = useShop();
@@ -97,10 +100,10 @@ export default function Card() {
   return (
     <View ref={page} style={{ flex: 1, backgroundColor: c.bg }}>
       <Bar title={p.name} />
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 28 }}>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: side, paddingBottom: 28 }}>
         <View style={{ padding: 20, paddingTop: 26, borderRadius: 24, backgroundColor: p.color ?? '#1D2846', gap: 22 }}>
           <View ref={picture} collapsable={false} style={{ alignSelf: 'center', transform: [{ rotate: '-6deg' }], borderRadius: 13, borderWidth: 1, borderColor: 'rgba(255,255,255,.28)', boxShadow: '0 22px 44px rgba(0,8,30,.55)' }}>
-            <CardImg k={p.imageKey} name={p.name} width={206} radius={13} />
+            <CardImg k={p.imageKey} name={p.name} width={wide ? 270 : 206} radius={13} />
           </View>
           <View>
             <Txt w="b" size={25} color="#FFFFFF" style={{ lineHeight: 34 }} accessibilityRole="header">بطاقة {p.name} {place.name}</Txt>
@@ -148,7 +151,7 @@ export default function Card() {
           </>
         )}
       </ScrollView>
-      <View style={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: bottom + 12, gap: 10, backgroundColor: c.p, borderTopWidth: 1, borderTopColor: c.l }}>
+      <View style={{ paddingHorizontal: side, paddingTop: 12, paddingBottom: bottom + 12, gap: 10, backgroundColor: c.p, borderTopWidth: 1, borderTopColor: c.l }}>
         {state.added && (
           <View accessibilityLiveRegion="polite" style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <CircleCheck size={21} color={c.gr} /><Txt style={{ flex: 1 }}>زدناها. في السلة {count}</Txt>
