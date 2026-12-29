@@ -9,7 +9,9 @@ export type PushState = 'on' | 'ask' | 'off' | 'none';
 
 /** Set when the app is linked to its Expo project, before the first store build. Until then the app simply never asks. */
 const projectId: string | undefined = Constants.expoConfig?.extra?.eas?.projectId ?? Constants.easConfig?.projectId;
-const able = Platform.OS !== 'web' && Device.isDevice && Boolean(projectId);
+// Expo Go, the preview app, cannot receive this app's notifications, so the app does not ask there.
+const preview = Constants.executionEnvironment === 'storeClient';
+const able = Platform.OS !== 'web' && Device.isDevice && Boolean(projectId) && !preview;
 
 if (Platform.OS !== 'web') {
   // The app is open: still show it, the customer may be on another screen.

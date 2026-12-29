@@ -1,0 +1,39 @@
+name: Expo Go preview
+# Publishes the app to the "expo-go" branch of its Expo project, to open in the Expo Go app.
+# It needs one repository secret, EXPO_TOKEN, made in the Expo account's access tokens page.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - apps/mobile/**
+      - .github/workflows/preview.yml
+permissions:
+  contents: read
+concurrency:
+  group: preview-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+      EXPO_GO: "1"
+      EXPO_PUBLIC_SITE_URL: ${{ vars.APP_SITE_URL || 'https://example.invalid' }}
+      EXPO_PUBLIC_SUPPORT_URL: ${{ vars.APP_SUPPORT_URL }}
+    steps:
+      - name: Stop quietly when the secret is not set yet
+        id: ready
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then echo "::warning::EXPO_TOKEN is not set, so nothing was published."; else echo "go=1" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/checkout@v7
+        if: steps.ready.outputs.go
+      - uses: actions/setup-node@v7
+        if: steps.ready.outputs.go
+        with: { node-version: 22 }
+      - if: steps.ready.outputs.go
+        run: corepack enable && pnpm install --frozen-lockfile
+      - name: Publish
+        if: steps.ready.outputs.go
+        working-directory: apps/mobile
+        run: npx --yes eas-cli@latest update --branch expo-go --environment preview --auto --non-interactive

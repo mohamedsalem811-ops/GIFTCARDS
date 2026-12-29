@@ -96,7 +96,13 @@ account, `preview` makes an Android file to install by hand and a test build for
 address. GitHub Actions compiles the Android app (`.github/workflows/android.yml`) each time the app changes, and
 keeps the file for 14 days under the run's Artifacts. It reads the website's address from the repository
 variable `APP_SITE_URL`. That file is signed with a test key: it installs by hand, and is not for Google
-Play. The app is linked to its Expo project by `extra.eas.projectId` in `app.json`. To compile Android on your own machine: `npx expo prebuild --platform android`, then
+Play. The app is linked to its Expo project by `extra.eas.projectId` in `app.json`. Preview in Expo Go: `.github/workflows/preview.yml` publishes each change to the project's `expo-go`
+branch, free of charge. It needs the repository secret `EXPO_TOKEN`. By hand:
+`EXPO_GO=1 npx eas-cli update --branch expo-go --environment preview`. `EXPO_GO` makes `app.config.js`
+name Expo's own version, which Expo Go asks for; real builds are matched by the app's version instead.
+Notifications are off inside Expo Go.
+
+To compile Android on your own machine: `npx expo prebuild --platform android`, then
 `./gradlew assembleRelease` in `android/`. The `android/` and `ios/` folders are made by prebuild and
 are not kept in the repository.
 
