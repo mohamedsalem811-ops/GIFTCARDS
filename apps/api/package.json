@@ -1,0 +1,32 @@
+{
+  "name": "@leptis/api",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "migrate": "node --env-file-if-exists=../../.env dist/migrate.js",
+    "seed": "node --env-file-if-exists=../../.env dist/dev/seed.js",
+    "dev:gateway": "node --env-file-if-exists=../../.env dist/dev/gateway.js",
+    "check:ezone": "node --env-file-if-exists=../../.env dist/dev/check-ezone.js",
+    "start": "node --env-file-if-exists=../../.env dist/main.js",
+    "start:worker": "node --env-file-if-exists=../../.env dist/worker.js"
+  },
+  "dependencies": {
+    "@fastify/cookie": "^11.1.6",
+    "@fastify/rate-limit": "^11.3.1",
+    "@leptis/contracts": "workspace:*",
+    "@leptis/payments": "workspace:*",
+    "@leptis/suppliers": "workspace:*",
+    "@nestjs/common": "^12.8.0",
+    "@nestjs/core": "^12.8.0",
+    "@nestjs/platform-fastify": "^12.8.0",
+    "pg": "^8.23.1",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/pg": "^8.23.1"
+  }
+}

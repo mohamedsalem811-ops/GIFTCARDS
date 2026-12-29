@@ -1,0 +1,96 @@
+import { z } from 'zod';
+
+/** Money crosses the API as integers: LYD in thousandths, card face values in their own minor unit. */
+const minor = z.number().int().positive().max(1_000_000_000);
+
+/** Libyan mobile number, stored as +2189XXXXXXXX. Accepts 09…, 9…, 2189… and +2189…, with Arabic digits. */
+export const phone = z.string().max(40).transform((raw, ctx) => {
+  const digits = raw
+    .replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 0x660))
+    .replace(/[\s\-()]/g, '')
+    .replace(/^(\+|00)/, '');
+  const m = /^(?:218)?0?(9[0-9]\d{7})$/.exec(digits);
+  if (!m) {
+    ctx.addIssue({ code: 'custom', message: 'INVALID_PHONE' });
+    return z.NEVER;
+  }
+  return `+218${m[1]}`;
+});
+
+const name = z.string().trim().min(2).max(40).regex(/^[^<>{}\p{Cc}]+$/u);
+
+export const cartItem = z.object({ variantId: z.uuid(), faceMinor: minor, quantity: z.number().int().min(0).max(10) });
+export const orderItem = cartItem.extend({ quantity: z.number().int().min(1).max(10) });
+
+export const createOrder = z.object({
+  items: z.array(orderItem).min(1).max(10),
+  firstName: name,
+  lastName: name,
+  phone,
+  gift: z.object({ phone, message: z.string().trim().max(200).optional() }).optional(),
+  /** What the customer saw. The order is refused if the price has moved since. */
+  expectedTotalMinor: minor,
+});
+export type CreateOrder = z.output<typeof createOrder>;
+
+export const startPayment = z.object({ method: z.enum(['EZONE', 'BALANCE']) });
+export const requestRefund = z.object({ destination: z.enum(['BALANCE', 'GATEWAY']) });
+export const requestOtp = z.object({ phone });
+export const verifyOtp = z.object({ phone, code: z.string().regex(/^\d{6}$/) });
+export const catalogQuery = z.object({
+  q: z.string().trim().max(60).optional(),
+  category: z.string().max(30).optional(),
+  region: z.string().max(8).optional(),
+});
+
+export const orderStatuses = ['AWAITING_PAYMENT', 'EXPIRED', 'PROCESSING', 'NEEDS_REVIEW', 'COMPLETED'] as const;
+export type OrderStatus = (typeof orderStatuses)[number];
+export const itemStatuses = ['PENDING', 'PROCESSING', 'DELIVERED', 'REFUND_PENDING', 'REFUNDED'] as const;
+export type ItemStatus = (typeof itemStatuses)[number];
+
+export interface VariantView {
+  id: string;
+  currency: string;
+  minFaceMinor: number;
+  maxFaceMinor: number;
+  /** Price of the smallest value, or null when it cannot be sold now. */
+  priceMinor: number | null;
+}
+export interface ProductView {
+  id: string;
+  slug: string;
+  name: string;
+  category: string;
+  region: string;
+  imageKey: string | null;
+  fromMinor: number | null;
+  variants: VariantView[];
+}
+export interface ProductDetail extends ProductView {
+  redeemAr: string | null;
+  termsAr: string | null;
+}
+export interface CartView {
+  items: { variantId: string; productId: string; name: string; region: string; imageKey: string | null; currency: string; faceMinor: number; quantity: number; unitMinor: number | null }[];
+  totalMinor: number | null;
+}
+export interface OrderView {
+  id: string;
+  number: string;
+  status: OrderStatus;
+  totalMinor: number;
+  priceExpiresAt: string;
+  createdAt: string;
+  paidMethod: string | null;
+  items: { id: string; name: string; region: string; imageKey: string | null; currency: string; faceMinor: number; priceMinor: number; status: ItemStatus }[];
+}
+export interface PaymentMethodsView {
+  ezone: { available: boolean; logos: { key: string; name: string }[] };
+}
+export interface PaymentView {
+  orderId: string;
+  state: 'WAITING' | 'PAID' | 'NOT_PAID' | 'REVIEW';
+}
+export interface ApiError {
+  error: { code: string; details?: unknown };
+}
