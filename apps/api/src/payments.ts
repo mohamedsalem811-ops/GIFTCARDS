@@ -8,7 +8,7 @@ import { AppError } from './errors.js';
 import { acc, balanceOf, post } from './ledger.js';
 import { type OrderRow, orderNumber, owedBack, releaseLocal, reserveLocal, settleOrder } from './orders.js';
 import { feeOf } from './pricing.js';
-import { getSettings } from './settings.js';
+import { audit, getSettings } from './settings.js';
 
 interface Attempt {
   id: string;
@@ -288,6 +288,20 @@ export class PaymentsService {
     });
   }
 
+  /** Asks Ezone again about a payment that did not add up. Useful after they have corrected it. */
+  async recheck(attemptId: string, by: string): Promise<'PAID' | 'PENDING' | 'REVIEW' | 'CLOSED'> {
+    await this.db.tx(async q => {
+      const o = await lockByAttempt(q, attemptId);
+      if (!o) throw new AppError('NOT_FOUND', 404);
+      const a = await q.one(`UPDATE payment_attempts SET status='PENDING', next_check_at=now()+interval '20 seconds', checks=0 WHERE id=$1 AND status='REVIEW' RETURNING id`, [attemptId]);
+      if (!a) throw new AppError('NOT_IN_REVIEW', 409);
+      // An old price is honoured only if it is still today's price, as with any late payment.
+      if (o.status === 'NEEDS_REVIEW') await q.query(`UPDATE orders SET attention=NULL, status=CASE WHEN price_expires < now() THEN 'EXPIRED' ELSE 'AWAITING_PAYMENT' END WHERE id=$1`, [o.id]);
+      await audit(q, by, 'payment.recheck', orderNumber(o.number));
+    });
+    return this.confirm(attemptId);
+  }
+
   // ------------------------------------------------------------ after the customer returns
 
   async status(session: Session, attemptId: string): Promise<PaymentView> {
@@ -414,6 +428,29 @@ export class PaymentsService {
 /** Always lock the order before its attempt, so two workers cannot deadlock. */
 async function lockByAttempt(q: Q, attemptId: string): Promise<OrderRow> {
   return (await q.one<OrderRow>('SELECT * FROM orders WHERE id=(SELECT order_id FROM payment_attempts WHERE id=$1) FOR UPDATE', [attemptId]))!;
+}
+
+/**
+ * Two people decided what a payment that did not add up was really worth. That money is owed back, and the customer can pay again.
+ * Zero means nothing arrived.
+ */
+export async function settleReview(q: Q, attemptId: string, received: bigint): Promise<void> {
+  const o = await lockByAttempt(q, attemptId);
+  const a = await q.one<Attempt>('SELECT * FROM payment_attempts WHERE id=$1 FOR UPDATE', [attemptId]);
+  if (!a || a.status !== 'REVIEW') throw new AppError('NOT_IN_REVIEW', 409);
+  if (received > 0n) {
+    const fee = feeOf(received, o.fee_bps);
+    await post(q, `pay:${a.id}`, [
+      { account: acc.ezone, ccy: 'LYD', minor: received - fee },
+      { account: acc.fees, ccy: 'LYD', minor: fee },
+      { account: acc.refunds, ccy: 'LYD', minor: -received },
+    ]);
+    await q.query(`INSERT INTO refunds(order_id, attempt_id, amount_minor, reason) VALUES($1,$2,$3,'WRONG_AMOUNT')`, [o.id, a.id, received]);
+    await notify(q, `review:${a.id}`, o.phone, 'REFUND_CHOICE', { order: orderNumber(o.number) });
+  }
+  await q.query('UPDATE payment_attempts SET status=$2, next_check_at=NULL WHERE id=$1', [a.id, received > 0n ? 'PAID_DUPLICATE' : 'FAILED']);
+  await q.query(`UPDATE orders SET attention=NULL, status=CASE WHEN status='NEEDS_REVIEW' THEN 'EXPIRED' ELSE status END WHERE id=$1`, [o.id]);
+  if (o.status === 'NEEDS_REVIEW') await releaseLocal(q, o.id);
 }
 
 /** Same transaction as the payment, so a crash cannot leave a paid order that nobody delivers. */

@@ -17,6 +17,7 @@ const config: NextConfig = {
   poweredByHeader: false,
   headers: async () => [{ source: '/:path*', headers }],
   // The browser talks only to this website, so the session cookie is never sent to another address.
-  rewrites: async () => [{ source: '/api/:path*', destination: `${api}/:path*` }],
+  // The staff API under /admin is not reachable from here.
+  rewrites: async () => [{ source: '/api/v1/:path*', destination: `${api}/v1/:path*` }],
 };
 export default config;

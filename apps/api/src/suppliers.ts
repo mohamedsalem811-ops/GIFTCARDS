@@ -91,11 +91,12 @@ export class SuppliersService {
     });
   }
 
-  approveCost(supplier: string, sku: string, by: string): Promise<void> {
+  /** `costRatio` is what the person saw, so that a newer value is not approved by mistake. */
+  approveCost(supplier: string, sku: string, costRatio: string, by: string): Promise<void> {
     return this.db.tx(async q => {
       const r = await q.one<{ cost_ratio: string }>(
         `UPDATE supplier_items SET cost_ratio=pending_cost_ratio, pending_cost_ratio=NULL
-         WHERE supplier=$1 AND sku=$2 AND pending_cost_ratio IS NOT NULL RETURNING cost_ratio`, [supplier, sku]);
+         WHERE supplier=$1 AND sku=$2 AND pending_cost_ratio=$3::numeric RETURNING cost_ratio`, [supplier, sku, costRatio]);
       if (!r) throw new AppError('NOTHING_TO_APPROVE', 409);
       await audit(q, by, 'supplier.cost', `${supplier}/${sku}`, { costRatio: r.cost_ratio });
     });

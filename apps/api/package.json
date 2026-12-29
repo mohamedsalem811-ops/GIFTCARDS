@@ -8,6 +8,7 @@
     "migrate": "node --env-file-if-exists=../../.env dist/migrate.js",
     "seed": "node --env-file-if-exists=../../.env dist/dev/seed.js",
     "dev:gateway": "node --env-file-if-exists=../../.env dist/dev/gateway.js",
+    "admin:owner": "node --env-file-if-exists=../../.env dist/admin/first.js",
     "check:ezone": "node --env-file-if-exists=../../.env dist/dev/check-ezone.js",
     "start": "node --env-file-if-exists=../../.env dist/main.js",
     "start:worker": "node --env-file-if-exists=../../.env dist/worker.js"

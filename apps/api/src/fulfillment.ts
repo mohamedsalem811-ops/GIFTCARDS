@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { FulfillmentResult } from '@leptis/suppliers';
 import { type Db, isUnique, type Q } from './db.js';
+import { AppError } from './errors.js';
 import { acc, type Line, post } from './ledger.js';
 import { orderNumber, owedBack, settleOrder } from './orders.js';
 import { notify } from './payments.js';
@@ -25,6 +26,17 @@ interface Fulfillment {
   sku: string;
   status: string;
   created_at: Date;
+}
+
+/** The supplier told us in writing that it never issued this card. The next source is tried, or the money goes back. */
+export async function supplierRefused(q: Q, itemId: string): Promise<void> {
+  const i = await q.one<{ order_id: string }>(`SELECT order_id FROM order_items WHERE id=$1 AND status='PROCESSING'`, [itemId]);
+  if (!i) throw new AppError('NOTHING_TO_DECIDE', 409);
+  await q.query('SELECT 1 FROM orders WHERE id=$1 FOR UPDATE', [i.order_id]);
+  const f = await q.one(`UPDATE fulfillments SET status='REJECTED', reason='confirmed by staff' WHERE item_id=$1 AND status IN ('SENT','PROCESSING','UNKNOWN') RETURNING reference`, [itemId]);
+  if (!f) throw new AppError('NOTHING_TO_DECIDE', 409);
+  await q.query(`UPDATE orders SET attention=NULL WHERE id=$1`, [i.order_id]);
+  await q.query(`UPDATE order_items SET next_run_at=now() WHERE id=$1 AND status='PROCESSING'`, [itemId]);
 }
 
 /** Longer than the slowest supplier call. If a worker dies, another takes the card after this. */

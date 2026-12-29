@@ -1,7 +1,8 @@
 import 'server-only';
-import type { PaymentMethodsView, ProductDetail, ProductView } from '@leptis/contracts';
+import type { LookView, PaymentMethodsView, ProductDetail, ProductView } from '@leptis/contracts';
 import { connection } from 'next/server';
 import { cache } from 'react';
+import { type Season, season } from './format';
 
 const api = process.env.API_URL ?? 'http://127.0.0.1:4000';
 
@@ -29,4 +30,10 @@ export function products(): Promise<ProductView[]> {
 }
 /** Always the price of this moment, because the customer decides here. */
 export const product = cache((slug: string) => get<ProductDetail>(`/v1/products/${encodeURIComponent(slug)}`));
+/** The look chosen in the staff panel. Decoration must never stop the page, so any problem falls back to the date. */
+export async function look(): Promise<Season> {
+  if (process.env.SEASON !== undefined) return season();
+  const chosen = await get<LookView>('/v1/look').then(l => l?.season ?? null, () => 'auto' as const);
+  return chosen === 'auto' ? season() : chosen;
+}
 export const paymentMethods = async (): Promise<PaymentMethodsView> => (await get<PaymentMethodsView>('/v1/payment-methods'))!;

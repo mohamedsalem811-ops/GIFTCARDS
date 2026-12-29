@@ -1,5 +1,7 @@
 export const lyd = (minor: number): string => (minor / 1000).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 export const face = (minor: number, currency: string): string => `${(minor / 100).toLocaleString('en-US')} ${currency}`;
+/** Pictures that came with the website, or ones that staff uploaded. */
+export const cardSrc = (key: string | null): string => (key?.startsWith('u-') ? `/api/v1/images/${key}` : `/cards/${key ?? 'none'}.webp`);
 export const day = (iso: string): string =>
   new Intl.DateTimeFormat('ar-LY-u-nu-latn', { day: 'numeric', month: 'long', timeZone: 'Africa/Tripoli' }).format(new Date(iso));
 

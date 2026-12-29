@@ -155,7 +155,7 @@ describe('supplier catalogue', () => {
     item.costRatio = '0.5';
     await s.suppliers.sync('simulated');
     expect((await card(s, 'playstation-us', 20)).priceMinor).toBe(up);
-    await s.suppliers.approveCost('simulated', 'PSN-US-20', 'test');
+    await s.suppliers.approveCost('simulated', 'PSN-US-20', '0.5', 'test');
     expect((await card(s, 'playstation-us', 20)).priceMinor).toBeLessThan(old);
     item.costRatio = '0.97';
     await s.suppliers.sync('simulated');

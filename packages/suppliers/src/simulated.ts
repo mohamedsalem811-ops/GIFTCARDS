@@ -24,6 +24,11 @@ export const demoCatalog = (): SupplierItem[] => [
   ...fixed('VALORANT-US', 'Valorant US', [5, 10, 25, 50], '0.97'),
 ];
 
+/** Cards the demo shop has not added yet, to try the staff panel with. */
+export const demoNew = (): SupplierItem[] => [
+  ...fixed('PSN-AE', 'PlayStation UAE', [10, 20, 50], '0.98'), ...fixed('RAZER-GL', 'Razer Gold', [5, 10, 20], '0.97'),
+];
+
 /** In-memory supplier that can misbehave the way real ones do. Codes are fake. */
 export class SimulatedSupplier implements Supplier {
   fault: SupplierFault = 'none';

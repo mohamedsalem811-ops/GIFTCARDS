@@ -102,6 +102,7 @@ export class OrdersService {
     await this.checkStock(quote.lines);
 
     const { sales, pricing, feeBps, rate } = quote.context;
+    if (!sales.launched && !(session.phone && sales.testPhones.includes(session.phone))) throw new AppError('NOT_OPEN_YET', 503);
     try {
       const id = await this.db.tx(async q => {
         await q.query('SELECT 1 FROM customers WHERE id=$1 FOR UPDATE', [session.customerId]);

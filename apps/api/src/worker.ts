@@ -27,6 +27,8 @@ every('messages', 2_000, () => s.notifications.runDue());
 every('abandoned orders', 30_000, () => s.payments.expireAbandoned());
 every('gateway probe', 30_000, () => s.payments.probe());
 every('supplier sync', 10 * 60_000, () => s.suppliers.syncAll());
+every('daily matching', 15 * 60_000, () => s.books.runDaily());
+every('launch checks', 5 * 60_000, () => s.launch.alert());
 if (config.FULUS_TOKEN && config.FULUS_BANK) {
   const { FULUS_TOKEN: token, FULUS_BANK: bank } = config;
   every('sakk rate', 15 * 60_000, async () => {

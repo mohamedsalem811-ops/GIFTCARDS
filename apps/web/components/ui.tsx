@@ -2,7 +2,7 @@ import type { ProductView } from '@leptis/contracts';
 import { Globe } from 'lucide-react';
 import Link from 'next/link';
 import type { CSSProperties } from 'react';
-import { lyd, region } from '@/lib/format';
+import { cardSrc, lyd, region } from '@/lib/format';
 
 export function Mark({ size }: { size: number }) {
   const turn = 'rotate(-7 22 23)';
@@ -25,7 +25,7 @@ export function Logo({ size = 38 }: { size?: number }) {
 }
 
 export function CardImg({ k, name = '', className = '', style, eager }: { k: string | null; name?: string; className?: string; style?: CSSProperties; eager?: boolean }) {
-  return <img className={`card ${className}`} src={`/cards/${k ?? 'none'}.webp`} width={800} height={506} alt={name && `بطاقة ${name}`} loading={eager ? 'eager' : 'lazy'} style={style} />;
+  return <img className={`card ${className}`} src={cardSrc(k)} width={800} height={506} alt={name && `بطاقة ${name}`} loading={eager ? 'eager' : 'lazy'} style={style} />;
 }
 
 export function Where({ code, size = 17 }: { code: string; size?: number }) {

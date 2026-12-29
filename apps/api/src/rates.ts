@@ -1,5 +1,6 @@
 import type { Db, Q } from './db.js';
-import { decideRate, rateAge } from './pricing.js';
+import { AppError } from './errors.js';
+import { decideRate, type RateDecision, rateAge } from './pricing.js';
 import { audit, getSettings } from './settings.js';
 
 export interface RateState {
@@ -32,20 +33,14 @@ export class RatesService {
   submit(source: string, rateMicro: bigint, observedAt: Date): Promise<RateStatus> {
     return this.db.tx(async q => {
       await q.query('SELECT pg_advisory_xact_lock(727002)');
-      const s = await getSettings(q, 'pricing');
-      const current = await q.one<{ id: bigint; rate_micro: bigint; observed_at: Date }>(
-        `SELECT id, rate_micro, observed_at FROM fx_rates WHERE status='APPLIED' ORDER BY id DESC LIMIT 1`);
+      const current = await q.one<{ observed_at: Date }>(
+        `SELECT observed_at FROM fx_rates WHERE status='APPLIED' ORDER BY id DESC LIMIT 1`);
       // An older reading must not replace a newer one, and a clock error must not keep a rate fresh forever.
       if (observedAt.getTime() > Date.now() + 5 * 60_000) throw new Error('rate is dated in the future');
       if (current && observedAt < current.observed_at) return 'IGNORED';
 
-      let status: RateStatus = 'APPLIED';
-      if (current) {
-        const high = await q.one<{ m: bigint }>(
-          `SELECT max(rate_micro) m FROM fx_rates WHERE status='APPLIED' AND (received_at > now() - interval '24 hours' OR id=$1)`, [current.id]);
-        const d = decideRate(rateMicro, current.rate_micro, high!.m, s);
-        status = d === 'APPLY' ? 'APPLIED' : d === 'HOLD_OLD_PRICE' ? 'HELD' : 'PAUSED';
-      }
+      const d = await decision(q, rateMicro);
+      const status: RateStatus = d === 'APPLY' || !current ? 'APPLIED' : d === 'HOLD_OLD_PRICE' ? 'HELD' : 'PAUSED';
       const last = await q.one<{ id: bigint; rate_micro: bigint; status: string }>('SELECT id, rate_micro, status FROM fx_rates ORDER BY id DESC LIMIT 1');
       if (last && last.rate_micro === rateMicro && last.status === status) {
         await q.query('UPDATE fx_rates SET observed_at=$2, received_at=now() WHERE id=$1', [last.id, observedAt]);
@@ -58,13 +53,42 @@ export class RatesService {
 
   /** A person sets the rate. Used as the manual fallback, and to accept a rate that was held or paused. */
   setManually(rateMicro: bigint, by: string): Promise<void> {
-    if (rateMicro <= 0n) throw new Error('invalid rate');
+    return this.db.tx(q => setRate(q, rateMicro, by));
+  }
+
+  /** One person may enter a rate that the automatic source would also be trusted with. Returns false when it needs a second person. */
+  setIfNormal(rateMicro: bigint, by: string): Promise<boolean> {
     return this.db.tx(async q => {
       await q.query('SELECT pg_advisory_xact_lock(727002)');
-      await q.query(`INSERT INTO fx_rates(source, rate_micro, observed_at, status, decided_by) VALUES('manual',$1,now(),'APPLIED',$2)`, [rateMicro, by]);
-      await audit(q, by, 'rate.set', null, { rateMicro: rateMicro.toString() });
+      if ((await decision(q, rateMicro)) !== 'APPLY') return false;
+      await setRate(q, rateMicro, by);
+      return true;
     });
   }
+
+  /** Drops a rate that was held or that paused sales. The old rate stays. */
+  dismiss(id: bigint, by: string): Promise<void> {
+    return this.db.tx(async q => {
+      const r = await q.one<{ rate_micro: bigint }>(`UPDATE fx_rates SET status='REJECTED', decided_by=$2 WHERE id=$1 AND status IN ('HELD','PAUSED') RETURNING rate_micro`, [id, by]);
+      if (!r) throw new AppError('NOTHING_TO_DECIDE', 409);
+      await audit(q, by, 'rate.dismiss', null, { rateMicro: r.rate_micro.toString() });
+    });
+  }
+}
+
+/** Compares with the current rate and with the highest of the last 24 hours. Null when there is no rate yet. */
+async function decision(q: Q, rateMicro: bigint): Promise<RateDecision | null> {
+  const now = await q.one<{ id: bigint; rate_micro: bigint; high: bigint }>(
+    `SELECT c.id, c.rate_micro, (SELECT max(rate_micro) FROM fx_rates WHERE status='APPLIED' AND (received_at > now() - interval '24 hours' OR id=c.id)) high
+     FROM fx_rates c WHERE c.status='APPLIED' ORDER BY c.id DESC LIMIT 1`);
+  return now && decideRate(rateMicro, now.rate_micro, now.high, await getSettings(q, 'pricing'));
+}
+
+export async function setRate(q: Q, rateMicro: bigint, by: string): Promise<void> {
+  if (rateMicro <= 0n) throw new Error('invalid rate');
+  await q.query('SELECT pg_advisory_xact_lock(727002)');
+  await q.query(`INSERT INTO fx_rates(source, rate_micro, observed_at, status, decided_by) VALUES('manual',$1,now(),'APPLIED',$2)`, [rateMicro, by]);
+  await audit(q, by, 'rate.set', null, { rateMicro: rateMicro.toString() });
 }
 
 /** Sakk (bank certificate) rate for USD. Docs: https://fulus.ly/docs, GET /rates/banks. */

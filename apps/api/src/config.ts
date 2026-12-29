@@ -8,6 +8,8 @@ const schema = z.object({
   PORT: z.coerce.number().default(4000),
   /** Where the customer returns after paying, and the only browser origin allowed to change data. */
   PUBLIC_WEB_URL: z.url(),
+  /** The staff panel. Only this origin may change anything under /admin. */
+  PUBLIC_ADMIN_URL: z.url().default('http://localhost:3001'),
   EZONE_BASE_URL: z.url(),
   EZONE_API_KEY: z.string().min(1),
   EZONE_WEBHOOK_SECRET: z.string().min(1),
@@ -31,7 +33,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
   }
   const c = parsed.data;
   if (c.NODE_ENV === 'production') {
-    if (!c.EZONE_BASE_URL.startsWith('https://') || !c.PUBLIC_WEB_URL.startsWith('https://')) throw new Error('Production needs https URLs');
+    if (!c.EZONE_BASE_URL.startsWith('https://') || !c.PUBLIC_WEB_URL.startsWith('https://') || !c.PUBLIC_ADMIN_URL.startsWith('https://')) throw new Error('Production needs https URLs');
     if (c.SUPPLIER === 'simulated') throw new Error('The simulated supplier issues fake codes and cannot run in production');
   }
   return c;

@@ -25,6 +25,17 @@ const schemas = {
     guestDailyLimitMinor: amount.default(null),
     verifiedDailyLimitMinor: amount.default(null),
     supplierStaleHours: z.number().positive().default(6),
+    /** Until the owner opens the shop, only the test numbers can order. */
+    launched: z.boolean().default(false),
+    testPhones: z.array(z.string()).max(20).default([]),
+    /** Receives a message when something that must work stops working. */
+    alertPhone: z.string().nullable().default(null),
+  }),
+  look: z.object({
+    /** AUTO follows the date: snow from 15 December to 5 January, sea in summer. */
+    season: z.enum(['AUTO', 'NONE', 'SNOW', 'SEA']).default('AUTO'),
+    /** Optional last day, as a date in Libya. After it the look goes back to AUTO. */
+    until: z.iso.date().nullable().default(null),
   }),
 };
 

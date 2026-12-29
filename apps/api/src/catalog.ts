@@ -1,7 +1,7 @@
-import type { CartView, ProductDetail, ProductView } from '@leptis/contracts';
+import type { CartView, PriceRow, ProductDetail, ProductView } from '@leptis/contracts';
 import type { Db, Q } from './db.js';
 import { AppError } from './errors.js';
-import { costOfFace, sellPrice } from './pricing.js';
+import { costInLyd, costOfFace, feeOf, sellPrice } from './pricing.js';
 import { rateState, type RateState } from './rates.js';
 import { getSettings, type Settings } from './settings.js';
 
@@ -97,6 +97,26 @@ export class CatalogService {
     const [p] = group(rows, (o, face) => this.unit(o, face, c));
     if (!p) throw new AppError('NOT_FOUND', 404);
     return { ...p, color: rows[0]!.color, aboutAr: rows[0]!.about_ar, redeemAr: rows[0]!.redeem_ar, termsAr: rows[0]!.terms_ar };
+  }
+
+  /** What one value of each of the first products costs, sells for and earns. Shown to staff before and after a change. */
+  async sample(q: Q, limit = 10): Promise<PriceRow[]> {
+    const c = await pricingContext(q);
+    const first = new Map<string, Offer>();
+    for (const o of await this.offers(q, c, 'true', [])) {
+      const kept = first.get(o.product_id);
+      if (!kept || (kept.min_minor < 1000n && o.min_minor <= 1000n)) first.set(o.product_id, o); // about ten units of its currency
+    }
+    return [...first.values()].slice(0, limit).map(o => {
+      const cents = o.cost_ratio !== null ? costOfFace(o.min_minor, o.cost_ratio) : o.vault_cost;
+      const cost = cents !== null && c.rate.rateMicro !== null ? costInLyd(cents, c.rate.rateMicro) : null;
+      const price = this.unit(o, o.min_minor, c);
+      return {
+        id: o.variant_id, name: o.name, region: o.region, currency: o.face_ccy, faceMinor: Number(o.min_minor), marginBps: o.margin_bps,
+        costMinor: cost === null ? null : Number(cost), priceMinor: price === null ? null : Number(price),
+        profitMinor: price === null || cost === null ? null : Number(price - feeOf(price, c.feeBps) - cost),
+      };
+    });
   }
 
   /** Prices lines now. Throws when something cannot be sold. */

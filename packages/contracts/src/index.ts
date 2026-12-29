@@ -124,3 +124,4 @@ export interface PaymentView {
 export interface ApiError {
   error: { code: string; details?: unknown };
 }
+export * from './admin.js';

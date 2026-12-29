@@ -1,5 +1,6 @@
 import { pathToFileURL } from 'node:url';
 import { demoCatalog } from '@leptis/suppliers';
+import { ezoneMethods } from '../admin/methods.js';
 import { loadConfig } from '../config.js';
 import { createServices, type Services } from '../services.js';
 import { setSettings } from '../settings.js';
@@ -39,11 +40,6 @@ const texts: Record<string, [color: string, about: string, redeem: string]> = {
   'pubg-mobile': ['#3B2F14', 'شدّات لحسابك في PUBG Mobile. تحتاج رقم اللاعب متاعك.', 'خود رقم اللاعب من صفحتك في اللعبة.\nافتح صفحة الشحن الرسمية للعبة.\nاكتب رقم اللاعب، وألصق الكود وأكّد.'],
   'free-fire': ['#5B2A0A', 'جواهر لحسابك في Free Fire. تحتاج رقم اللاعب متاعك.', 'خود رقم اللاعب من صفحتك في اللعبة.\nافتح صفحة الشحن الرسمية للعبة.\nاكتب رقم اللاعب، وألصق الكود وأكّد.'],
 };
-const methods: [number, string, string][] = [
-  [1, 'moamalat', 'معاملات'], [2, 'sadad', 'سداد'], [3, 'mobicash', 'موبي كاش'], [4, 'edfali', 'ادفعلي'], [5, 'masrafy', 'مصرفي باي'],
-  [6, 'sahara', 'صحارى باي'], [7, 'onepay', 'ون باي'], [8, 'yussor', 'يسر باي'], [9, 'tadawul', 'تداول'], [10, 'numo', 'نمو باي'],
-  [11, 'gpay', 'جي باي'], [12, 'evo', 'إيفو'], [13, 'hawelli', 'حوّلي'], [14, 'smartpay', 'سمارت باي'], [15, 'yussor', 'يسر باي كيو آر'],
-];
 
 /** Demo shop. Rate, margin and fees are examples, not real numbers. */
 export async function seed(s: Services): Promise<void> {
@@ -66,12 +62,13 @@ export async function seed(s: Services): Promise<void> {
       await s.suppliers.map('simulated', i.sku, v!.id, 'seed');
     }
   }
-  for (const [n, [id, logo, name]] of methods.entries()) {
+  for (const [n, [id, logo, name]] of ezoneMethods.entries()) {
     await db.query(
       `INSERT INTO payment_methods(code, gateway, gateway_method_id, name_ar, logo_key, fee_bps, is_enabled, sort) VALUES($1,'EZONE',$2,$3,$4,100,true,$5) ON CONFLICT DO NOTHING`,
       [`ezone-${id}`, id, name, logo, n]);
   }
   await setSettings(db, 'pricing', { marginBps: 400 }, 'seed');
+  await setSettings(db, 'sales', { launched: true }, 'seed');
   await s.rates.setManually(11_500_000n, 'seed');
 }
 

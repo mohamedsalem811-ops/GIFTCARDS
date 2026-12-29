@@ -4,8 +4,7 @@ import type { CSSProperties } from 'react';
 import { Sea, Snow } from '@/components/season';
 import { Shell } from '@/components/shell';
 import { CardImg, Shelf, Tile } from '@/components/ui';
-import { season } from '@/lib/format';
-import { products } from '@/lib/server';
+import { look, products } from '@/lib/server';
 
 const vars = (v: Record<string, string>) => v as CSSProperties;
 const art = [
@@ -25,8 +24,7 @@ const faq = [
 ] as const;
 
 export default async function Home() {
-  const all = await products();
-  const now = season();
+  const [all, now] = await Promise.all([products(), look()]);
   const top = all.slice(0, 8);
   const rest = all.slice(8, 13);
   const words = (

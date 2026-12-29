@@ -8,34 +8,15 @@ import {
 import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import { cartItem, catalogQuery, createOrder, requestOtp, requestRefund, startPayment, verifyOtp } from '@leptis/contracts';
-import type { z } from 'zod';
+import type { LookView } from '@leptis/contracts';
+import { AdminController } from './admin/http.js';
 import type { Session } from './auth.js';
 import { AppError } from './errors.js';
 import type { Services } from './services.js';
+import { getSettings } from './settings.js';
+import { parse, type Reply, type Request, S } from './web.js';
 
-const S = Symbol('SERVICES');
 const COOKIE = 'lc_session';
-
-interface Request {
-  headers: Record<string, string | string[] | undefined>;
-  cookies: Record<string, string | undefined>;
-  method: string;
-  ip: string;
-  rawBody?: Buffer;
-}
-interface Reply {
-  setCookie(name: string, value: string, opts: object): void;
-  clearCookie(name: string, opts: object): void;
-  status(code: number): Reply;
-  header(name: string, value: string): Reply;
-  send(body: unknown): void;
-}
-
-function parse<T extends z.ZodType>(schema: T, value: unknown): z.output<T> {
-  const r = schema.safeParse(value);
-  if (!r.success) throw new AppError('INVALID', 422, r.error.issues.map(i => ({ field: i.path.join('.'), problem: i.message })));
-  return r.data;
-}
 
 function token(req: Request): string | undefined {
   const auth = req.headers.authorization;
@@ -61,6 +42,22 @@ class ShopController {
   @Get('products/:slug')
   product(@Param('slug') slug: string) {
     return this.s.catalog.product(slug);
+  }
+
+  @Get('images/:key')
+  async image(@Param('key') key: string, @Res() res: Reply) {
+    // The name comes from the content, so a picture never changes under the same name.
+    const data = await this.s.products.image(key);
+    res.header('cache-control', 'public, max-age=31536000, immutable').header('content-type', 'image/webp').send(data);
+  }
+
+  /** The seasonal look chosen in the staff panel, shared by the website and the apps. */
+  @Get('look')
+  async look(): Promise<LookView> {
+    const { season, until } = await getSettings(this.s.db, 'look');
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Tripoli' }).format(new Date());
+    if (season === 'AUTO' || (until !== null && until < today)) return { season: 'auto' };
+    return { season: season === 'NONE' ? null : season === 'SNOW' ? 'snow' : 'sea' };
   }
 
   @Get('payment-methods')
@@ -209,23 +206,27 @@ class Errors implements ExceptionFilter {
 @Module({})
 class AppModule {
   static with(s: Services): DynamicModule {
-    return { module: AppModule, controllers: [ShopController, SessionController, SystemController], providers: [{ provide: S, useValue: s }] };
+    return { module: AppModule, controllers: [ShopController, SessionController, SystemController, AdminController], providers: [{ provide: S, useValue: s }] };
   }
 }
 
 export async function createApp(s: Services): Promise<NestFastifyApplication> {
   const app = await NestFactory.create<NestFastifyApplication>(
-    AppModule.with(s), new FastifyAdapter({ trustProxy: s.config.NODE_ENV === 'production' ? (_address, hop) => hop < 1 : false, bodyLimit: 64 * 1024 }), { rawBody: true, logger: ['error', 'warn'] });
+    AppModule.with(s), new FastifyAdapter({ trustProxy: s.config.NODE_ENV === 'production' ? (_address, hop) => hop < 1 : false, bodyLimit: 600 * 1024 }), { rawBody: true, logger: ['error', 'warn'] });
   app.useGlobalFilters(new Errors());
   await app.register(cookie as never);
   await app.register(rateLimit as never, { max: s.config.NODE_ENV === 'test' ? 10_000 : 240, timeWindow: '1 minute' } as never);
   const web = new URL(s.config.PUBLIC_WEB_URL).origin;
+  const panel = new URL(s.config.PUBLIC_ADMIN_URL).origin;
   app.getHttpAdapter().getInstance().addHook('onRequest', async (req: any, reply: any) => {
     reply.header('cache-control', 'no-store');
     reply.header('x-content-type-options', 'nosniff');
     // Another website must not act with our visitor's cookie.
     const origin = req.headers.origin;
-    if (origin && origin !== web && req.method !== 'GET' && !req.url.startsWith('/webhooks/')) {
+    // Decided from the route that was matched, not from the text of the address.
+    const staff = req.routeOptions?.url?.startsWith('/admin') ?? false;
+    const allowed = staff ? origin === panel : !origin || origin === web || req.url.startsWith('/webhooks/');
+    if (!allowed && req.method !== 'GET') {
       return reply.status(403).send({ error: { code: 'BAD_ORIGIN' } });
     }
   });

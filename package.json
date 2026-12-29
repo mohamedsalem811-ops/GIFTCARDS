@@ -13,9 +13,11 @@
     "db:migrate": "pnpm --filter @leptis/api run migrate",
     "db:seed": "pnpm --filter @leptis/api run seed",
     "dev:gateway": "pnpm --filter @leptis/api run dev:gateway",
+    "admin:owner": "pnpm --filter @leptis/api run admin:owner",
     "start:api": "pnpm --filter @leptis/api run start",
     "start:worker": "pnpm --filter @leptis/api run start:worker",
-    "start:web": "pnpm --filter @leptis/web run start"
+    "start:web": "pnpm --filter @leptis/web run start",
+    "start:admin": "pnpm --filter @leptis/admin run start"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
