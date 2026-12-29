@@ -139,7 +139,7 @@ export class FulfillmentService {
     if (Date.now() - f.created_at.getTime() > REVIEW_AFTER_MIN * 60_000) {
       await this.db.tx(async q => {
         const o = await q.one<{ number: bigint; phone: string }>(`UPDATE orders SET attention='SUPPLIER_NO_ANSWER' WHERE id=$1 RETURNING number, phone`, [item.order_id]);
-        await notify(q, `slow:${item.order_id}`, o!.phone, 'DELAYED', { order: orderNumber(o!.number) });
+        await notify(q, `slow:${item.order_id}`, o!.phone, 'DELAYED', { order: orderNumber(o!.number), orderId: item.order_id });
       });
     }
     return true;
@@ -175,7 +175,7 @@ export class FulfillmentService {
     ];
     await post(q, `deliver:${item.id}`, lines);
     await settleOrder(q, item.order_id);
-    await notify(q, `ready:${item.order_id}`, o!.phone, 'READY', { order: orderNumber(o!.number) });
+    await notify(q, `ready:${item.order_id}`, o!.phone, 'READY', { order: orderNumber(o!.number), orderId: item.order_id });
     if (o!.gift_phone) await notify(q, `gift:${item.order_id}`, o!.gift_phone, 'GIFT', { from: o!.first_name });
   }
 
@@ -184,7 +184,7 @@ export class FulfillmentService {
       const o = await q.one<{ number: bigint; phone: string }>('SELECT number, phone FROM orders WHERE id=$1 FOR UPDATE', [item.order_id]);
       await owedBack(q, item, 'NOT_AVAILABLE');
       await settleOrder(q, item.order_id);
-      await notify(q, `refund:${item.id}`, o!.phone, 'REFUND_CHOICE', { order: orderNumber(o!.number) });
+      await notify(q, `refund:${item.id}`, o!.phone, 'REFUND_CHOICE', { order: orderNumber(o!.number), orderId: item.order_id });
     });
   }
 

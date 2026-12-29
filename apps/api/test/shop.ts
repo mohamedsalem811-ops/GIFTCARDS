@@ -12,6 +12,9 @@ export interface Shop extends Services {
   supplier: SimulatedSupplier;
   backup: SimulatedSupplier;
   texts: { phone: string; text: string }[];
+  pushed: import('../src/push.js').PushMessage[];
+  /** Addresses the push service will report as no longer existing. */
+  gone: Set<string>;
   close(): Promise<void>;
 }
 
@@ -33,11 +36,14 @@ export async function openShop(): Promise<Shop> {
   const supplier = new SimulatedSupplier();
   const backup = new SimulatedSupplier('backup');
   const texts: Shop['texts'] = [];
-  const s = createServices(config, { suppliers: [supplier, backup], sms: { send: async (phone, text) => void texts.push({ phone, text }) } });
+  const pushed: Shop['pushed'] = [];
+  const gone = new Set<string>();
+  const s = createServices(config, { suppliers: [supplier, backup], sms: { send: async (phone, text) => void texts.push({ phone, text }) },
+    push: { send: async messages => { pushed.push(...messages.filter(m => !gone.has(m.to))); return messages.filter(m => gone.has(m.to)).map(m => m.to); } } });
   await s.db.migrate();
   await seed(s);
   return {
-    ...s, sim, supplier, backup, texts,
+    ...s, sim, supplier, backup, texts, pushed, gone,
     close: async () => {
       await s.db.close();
       await sim.stop();

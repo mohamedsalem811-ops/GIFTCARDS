@@ -7,6 +7,7 @@ import { I18nManager, Platform } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { PushTaps } from '@/components/push';
 import { ShopProvider } from '@/lib/shop';
 import { ThemeProvider, useT } from '@/theme';
 
@@ -20,6 +21,7 @@ function Pages() {
   return (
     <>
       <StatusBar style={dark ? 'light' : 'dark'} />
+      {Platform.OS !== 'web' && <PushTaps />}
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.bg } }}>
         <Stack.Screen name="(tabs)" />
         {/* The link back from the payment page lands on the screen that is already open. */}

@@ -244,7 +244,7 @@ export class PaymentsService {
       if (duplicate) {
         await q.query(`UPDATE payment_attempts SET status='PAID_DUPLICATE', ${readMethod} WHERE id=$1`, [a.id]);
         await q.query(`INSERT INTO refunds(order_id, attempt_id, amount_minor, reason) VALUES($1,$2,$3,'DUPLICATE_PAYMENT') ON CONFLICT (attempt_id) DO NOTHING`, [o.id, a.id, a.amount_minor]);
-        await notify(q, `dup:${a.id}`, o.phone, 'REFUND_CHOICE', { order: orderNumber(o.number) });
+        await notify(q, `dup:${a.id}`, o.phone, 'REFUND_CHOICE', { order: orderNumber(o.number), orderId: a.order_id });
         return;
       }
       // Another attempt may still be open, when an older link is the one that got paid.
@@ -255,7 +255,7 @@ export class PaymentsService {
       if (late && (!today || today.totalMinor > o.total_minor)) {
         for (const i of await q.query('SELECT id, order_id, price_minor FROM order_items WHERE order_id=$1 ORDER BY id', [o.id])) await owedBack(q, i, 'PAID_TOO_LATE');
         await settleOrder(q, o.id);
-        await notify(q, `late:${a.id}`, o.phone, 'REFUND_CHOICE', { order: orderNumber(o.number) });
+        await notify(q, `late:${a.id}`, o.phone, 'REFUND_CHOICE', { order: orderNumber(o.number), orderId: a.order_id });
         return;
       }
       await afterPaid(q, o);
@@ -447,7 +447,7 @@ export async function settleReview(q: Q, attemptId: string, received: bigint): P
       { account: acc.refunds, ccy: 'LYD', minor: -received },
     ]);
     await q.query(`INSERT INTO refunds(order_id, attempt_id, amount_minor, reason) VALUES($1,$2,$3,'WRONG_AMOUNT')`, [o.id, a.id, received]);
-    await notify(q, `review:${a.id}`, o.phone, 'REFUND_CHOICE', { order: orderNumber(o.number) });
+    await notify(q, `review:${a.id}`, o.phone, 'REFUND_CHOICE', { order: orderNumber(o.number), orderId: a.order_id });
   }
   await q.query('UPDATE payment_attempts SET status=$2, next_check_at=NULL WHERE id=$1', [a.id, received > 0n ? 'PAID_DUPLICATE' : 'FAILED']);
   await q.query(`UPDATE orders SET attention=NULL, status=CASE WHEN status='NEEDS_REVIEW' THEN 'EXPIRED' ELSE status END WHERE id=$1`, [o.id]);

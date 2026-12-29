@@ -52,3 +52,11 @@ export function logoSize(key: string): { width: number; height: number } | null 
   const k = Math.min(Math.sqrt(2000 / (w * h)), 72 / w, 36 / h);
   return { width: Math.round(w * k), height: Math.round(h * k) };
 }
+
+/** Only screens we chose can be opened from a notification, whatever it carries. */
+export function pushTarget(data: unknown): '/account' | `/order/${string}` | null {
+  const url = (data as { url?: unknown } | null)?.url;
+  if (url === '/account') return url;
+  const m = typeof url === 'string' ? /^\/order\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/.exec(url) : null;
+  return m ? `/order/${m[1]!}` : null;
+}

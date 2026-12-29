@@ -6,6 +6,7 @@ import { AppState, Linking, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Code } from '@/components/code';
 import { Login } from '@/components/login';
+import { PushAsk } from '@/components/push';
 import { Bar, Btn, CardImg, Empty, Note, Opening, Press, Steps, Sum, Tick, Txt, Wait, Where } from '@/components/ui';
 import { api, ApiFail, message, notMine, supportUrl } from '@/lib/api';
 import { face, lyd } from '@/lib/format';
@@ -91,6 +92,7 @@ export default function Order() {
             )}
           </View>
         )}
+        {o.status === 'PROCESSING' && <PushAsk />}
         {o.refund.sendingMinor > 0 && <Note icon={Undo2}>{lyd(o.refund.sendingMinor)} د.ل راجعة لطريقة الدفع اللي دفعت بيها.</Note>}
         {!unpaid && o.status !== 'NEEDS_REVIEW' ? o.items.map(i => <Code key={i.id} orderId={o.id} item={i} />) : (
           <View style={{ padding: 14, borderRadius: 20, borderWidth: 1, borderColor: c.l, backgroundColor: c.p, gap: 12 }}>

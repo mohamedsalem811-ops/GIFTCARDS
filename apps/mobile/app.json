@@ -18,20 +18,70 @@
       },
       "softwareKeyboardLayoutMode": "resize",
       "allowBackup": false,
-      "blockedPermissions": ["android.permission.SYSTEM_ALERT_WINDOW", "android.permission.READ_EXTERNAL_STORAGE", "android.permission.WRITE_EXTERNAL_STORAGE"]
+      "blockedPermissions": [
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE"
+      ]
     },
-    "ios": { "bundleIdentifier": "com.leptiscard.app", "supportsTablet": false },
-    "web": { "favicon": "./assets/favicon.png", "bundler": "metro", "output": "single" },
+    "ios": {
+      "bundleIdentifier": "com.leptiscard.app",
+      "buildNumber": "1",
+      "supportsTablet": false,
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false,
+        "CFBundleDevelopmentRegion": "ar",
+        "CFBundleAllowMixedLocalizations": true
+      }
+    },
+    "web": {
+      "favicon": "./assets/favicon.png",
+      "bundler": "metro",
+      "output": "single"
+    },
     "plugins": [
       "expo-router",
       "expo-status-bar",
-      "expo-secure-store",
+      [
+        "expo-secure-store",
+        {
+          "faceIDPermission": false
+        }
+      ],
       "expo-web-browser",
       "expo-image",
       "expo-font",
-      ["expo-localization", { "forcesRTL": true, "supportedLocales": ["ar"] }],
-      ["expo-splash-screen", { "image": "./assets/splash-icon.png", "imageWidth": 150, "backgroundColor": "#F5F7FB", "dark": { "backgroundColor": "#0B1122" } }]
+      [
+        "expo-localization",
+        {
+          "forcesRTL": true,
+          "supportedLocales": [
+            "ar"
+          ]
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 150,
+          "backgroundColor": "#F5F7FB",
+          "dark": {
+            "backgroundColor": "#0B1122"
+          }
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/notification-icon.png",
+          "color": "#FF6B35",
+          "defaultChannel": "orders"
+        }
+      ]
     ],
-    "experiments": { "typedRoutes": false }
+    "experiments": {
+      "typedRoutes": false
+    }
   }
 }

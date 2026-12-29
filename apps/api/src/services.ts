@@ -14,6 +14,7 @@ import { FulfillmentService } from './fulfillment.js';
 import { NotificationsService } from './notifications.js';
 import { OrdersService } from './orders.js';
 import { PaymentsService } from './payments.js';
+import { ConsolePush, ExpoPush, type PushSender, PushService } from './push.js';
 import { RatesService } from './rates.js';
 import { SuppliersService } from './suppliers.js';
 import { LocalKeyWrapper, Vault } from './vault.js';
@@ -21,6 +22,7 @@ import { LocalKeyWrapper, Vault } from './vault.js';
 export interface Overrides {
   suppliers?: Supplier[];
   sms?: SmsSender;
+  push?: PushSender;
 }
 
 export type Services = ReturnType<typeof createServices>;
@@ -37,9 +39,10 @@ export function createServices(config: Config, over: Overrides = {}) {
   const orders = new OrdersService(db, catalog, suppliers, vault);
   const ezone = new EzoneClient({ baseUrl: config.EZONE_BASE_URL, apiKey: config.EZONE_API_KEY });
   const payments = new PaymentsService(db, ezone, catalog, config);
+  const push = new PushService(db, over.push ?? (config.PUSH_PROVIDER === 'expo' ? new ExpoPush(config.EXPO_ACCESS_TOKEN) : new ConsolePush()));
   const launch = new LaunchService(db, ezone, config, !(sms instanceof ConsoleSms));
   return {
-    config, db, suppliers, catalog, orders, ezone, payments, launch,
+    config, db, suppliers, catalog, orders, ezone, payments, launch, push,
     staff: new StaffService(db, keys),
     changes: new ChangesService(db, catalog),
     products: new ProductsService(db),
@@ -48,6 +51,6 @@ export function createServices(config: Config, over: Overrides = {}) {
     auth: new AuthService(db, sms, hashKey),
     rates: new RatesService(db),
     fulfillment: new FulfillmentService(db, suppliers, vault),
-    notifications: new NotificationsService(db, sms, config.PUBLIC_WEB_URL),
+    notifications: new NotificationsService(db, sms, config.PUBLIC_WEB_URL, push),
   };
 }

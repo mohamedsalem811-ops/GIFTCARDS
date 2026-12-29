@@ -5,10 +5,11 @@ import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 import { AppState, Linking, ScrollView, View } from 'react-native';
 import Animated, { useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { PushAsk } from '@/components/push';
 import { Bar, Btn, CardImg, cheer, Mark, Note, Opening, Tick, Txt, Where } from '@/components/ui';
 import { api, ApiFail, message, notMine, supportUrl } from '@/lib/api';
 import { face, lyd } from '@/lib/format';
-import { startPayment } from '@/lib/pay';
+import { closePaymentPage, startPayment } from '@/lib/pay';
 import { useShop } from '@/lib/shop';
 import { BOTH, useT } from '@/theme';
 
@@ -107,6 +108,8 @@ export default function Verify() {
     return () => { stop = true; clearTimeout(timer); back.remove(); };
   }, [check]);
   useEffect(() => { if (state === 'done') { cheer(); void reload().catch(() => {}); } }, [state, reload]);
+  // On iPhone the app keeps checking under the payment page, and closes it once there is an answer.
+  useEffect(() => { if (state === 'done' || state === 'fail' || state === 'review') closePaymentPage(); }, [state]);
 
   const ask = async () => { setBusy(true); await check(); setBusy(false); };
   const retry = async () => {
@@ -136,6 +139,7 @@ export default function Verify() {
           <Txt color="m" center style={{ maxWidth: 320 }}>{body}</Txt>
         </View>
         {order && <Receipt order={order} />}
+        {(state === 'wait' || state === 'late' || state === 'done') && <PushAsk />}
         {state === 'fail' && <Note icon={CircleAlert}>لو انخصم منك المبلغ، ما تدفعش مرة ثانية. نقعدو نتأكدو من الدفعة يوم كامل، وتلقاها في «طلباتي».</Note>}
         {error ? <Note icon={CircleAlert} alert>{error}</Note> : null}
       </ScrollView>

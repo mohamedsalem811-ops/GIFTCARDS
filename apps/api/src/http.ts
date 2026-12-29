@@ -7,7 +7,7 @@ import {
 } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
-import { cartItem, catalogQuery, createOrder, requestOtp, requestRefund, startPayment, verifyOtp } from '@leptis/contracts';
+import { cartItem, catalogQuery, createOrder, pushDevice, requestOtp, requestRefund, startPayment, verifyOtp } from '@leptis/contracts';
 import type { LookView } from '@leptis/contracts';
 import { AdminController } from './admin/http.js';
 import type { Session } from './auth.js';
@@ -104,6 +104,22 @@ class ShopController {
     if (parse(startPayment, body).method === 'EZONE') return { state: 'REDIRECT', ...(await this.s.payments.startEzone(session, id)) };
     await this.s.payments.payWithBalance(session, id);
     return { state: 'PAID' };
+  }
+
+  /** Only our apps have an address to give. */
+  @Post('push/devices')
+  @HttpCode(204)
+  async pushOn(@Req() req: Request, @Headers('x-leptis-app') app: string | undefined, @Body() body: unknown) {
+    if (app !== 'android' && app !== 'ios') throw new AppError('NOT_AN_APP', 400);
+    const { customerId } = await signedIn(this.s, req);
+    await this.s.push.register(customerId, parse(pushDevice, body).token, app === 'ios' ? 'IOS' : 'ANDROID');
+  }
+
+  @Post('push/devices/remove')
+  @HttpCode(204)
+  async pushOff(@Req() req: Request, @Body() body: unknown) {
+    const { customerId } = await signedIn(this.s, req);
+    await this.s.push.forget(customerId, parse(pushDevice, body).token);
   }
 
   @Get('payments/:id')

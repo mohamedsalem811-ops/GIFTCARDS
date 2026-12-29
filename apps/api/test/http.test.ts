@@ -65,6 +65,18 @@ describe('http', () => {
     expect((await back({ 'x-leptis-app': 'b2b' })).channel).toBe('WEB');
   });
 
+  it('takes a phone address only from our apps, and only a real one', async () => {
+    const cookie = await visit();
+    const token = `ExponentPushToken[${randomUUID().replaceAll('-', '')}]`;
+    expect((await call('POST', '/v1/push/devices', { cookie, body: { token } })).status).toBe(400);
+    expect((await call('POST', '/v1/push/devices', { body: { token }, headers: { 'x-leptis-app': 'android' } })).status).toBe(401);
+    expect((await call('POST', '/v1/push/devices', { cookie, body: { token: 'nope' }, headers: { 'x-leptis-app': 'android' } })).status).toBe(422);
+    expect((await call('POST', '/v1/push/devices', { cookie, body: { token }, headers: { 'x-leptis-app': 'ios' } })).status).toBe(204);
+    expect((await s.db.one<{ platform: string }>('SELECT platform FROM push_devices WHERE token=$1', [token]))!.platform).toBe('IOS');
+    expect((await call('POST', '/v1/push/devices/remove', { cookie, body: { token } })).status).toBe(204);
+    expect(await s.db.one('SELECT 1 FROM push_devices WHERE token=$1', [token])).toBeNull();
+  });
+
   it('refuses a changed notification', async () => {
     const hook = s.sim.webhook('LC-1-1', 5);
     const r = await call('POST', '/webhooks/ezone', { body: hook.body.replace('LC-1-1', 'LC-1-2'), headers: { 'content-type': 'application/json', 'x-signature': hook.signature } });

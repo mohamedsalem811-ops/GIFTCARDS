@@ -17,6 +17,10 @@ const schema = z.object({
   VAULT_KEY: key32,
   /** Hashes codes to find duplicates, and hashes login codes. */
   HASH_KEY: key32,
+  /** Notifications to the phone app. `console` only prints them. */
+  PUSH_PROVIDER: z.enum(['console', 'expo']).default('console'),
+  /** Only needed if "enhanced push security" is switched on in the Expo account. */
+  EXPO_ACCESS_TOKEN: z.string().optional(),
   SUPPLIER: z.enum(['simulated']).default('simulated'),
   FULUS_TOKEN: z.string().optional(),
   FULUS_BANK: z.string().optional(),

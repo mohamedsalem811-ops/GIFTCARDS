@@ -45,7 +45,7 @@ Prints a link that works once, for 48 hours. It sets a password and an authentic
 
 ## Phone app
 
-`apps/mobile` is the Android app (Expo, React Native). The iPhone app will come from the same code.
+`apps/mobile` is the phone app (Expo, React Native). One code base makes both the Android app and the iPhone app.
 It is Arabic only, has the same look as the website with the snow and summer sea, and does the whole
 purchase: cards, cart, payment, orders and card codes.
 
@@ -66,16 +66,31 @@ the customer to `/pay/<id>?app=1` on the website, which hands them back to the a
 works when the customer just closes the browser tab. The app's session token is kept in the phone's
 secure storage.
 
+Notifications: the app can tell the customer "your card is ready", that an order is delayed, that money
+is coming back, or that a gift arrived. It asks with its own card first, after a payment, and shows the
+phone's question only when the customer says yes. The server keeps one address per installed app
+(`push_devices`) and sends through Expo's push service. An order's news goes only to the phone that
+bought it. A notification never carries a card code. The text message still goes out as before.
+
+- On the server set `PUSH_PROVIDER=expo` to really send. The default, `console`, only prints.
+- The app asks nothing until it is linked to its Expo project (`extra.eas.projectId` in `app.json`),
+  and real delivery needs the Firebase file for Android and the Apple push key. Both are set up with
+  the first store build.
+
+On iPhone the payment page opens as a sheet inside the app, and the app closes it by itself once the
+payment has an answer.
+
 Choices worth knowing:
 
 - The season drawings use the animation library and vector shapes rather than a separate graphics
   engine, which keeps the app smaller. They stop when the phone is saving battery, when the customer
   asked the phone for less motion, or when the customer turns them off.
 - The card, checkout, payment and order screens have no bottom bar, so their main button has the room.
-- The Android package name is `com.leptiscard.app`. It cannot change after the first store release.
+- The app ID is `com.leptiscard.app` on both Android and iPhone. It cannot change after the first store release.
 
-Checks: `pnpm --filter @leptis/mobile run typecheck`, and `npx expo export --platform android` to see
-that the Android bundle builds. Not built yet: push notifications, and the store release itself.
+Checks: `pnpm --filter @leptis/mobile run typecheck`, and `npx expo export --platform android` (or `ios`)
+to see that the bundle builds. Not done yet: a run on real phones, the store releases, and an in-app
+"delete my account" choice, which both stores ask for.
 
 ## Website settings
 

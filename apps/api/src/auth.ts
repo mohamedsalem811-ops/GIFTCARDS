@@ -90,6 +90,7 @@ export class AuthService {
           `INSERT INTO cart_items SELECT $2, variant_id, face_minor, quantity, added_at FROM cart_items WHERE customer_id=$1
            ON CONFLICT DO NOTHING`, [current.customerId, me!.id]);
         await q.query('DELETE FROM cart_items WHERE customer_id=$1', [current.customerId]);
+        await q.query('UPDATE push_devices SET customer_id=$2 WHERE customer_id=$1', [current.customerId, me!.id]);
         await q.query('DELETE FROM sessions WHERE customer_id=$1', [current.customerId]);
       }
       return this.open(q, me!.id);

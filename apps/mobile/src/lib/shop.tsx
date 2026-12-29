@@ -2,6 +2,7 @@ import type { CartView, LookView, ProductView } from '@leptis/contracts';
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { api, keepToken } from './api';
 import { type Season, season as byDate } from './format';
+import { forgetPush, syncPush } from './push';
 
 interface Shop {
   cart: CartView | null;
@@ -33,7 +34,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   const loadProducts = useCallback(async () => setProducts(await api<ProductView[]>('GET', '/products')), []);
   const open = useCallback(() => {
     opening.current ??= api<{ verified: boolean; token?: string }>('POST', '/session').then(
-      async s => { if (s.token) await keepToken(s.token); setVerified(s.verified); },
+      async s => { if (s.token) await keepToken(s.token); setVerified(s.verified); void syncPush(); },
       e => { opening.current = null; throw e; },
     );
     return opening.current;
@@ -42,8 +43,9 @@ export function ShopProvider({ children }: { children: ReactNode }) {
     await open();
     setCart(await api<CartView>('PUT', '/cart/items', { variantId, faceMinor, quantity }));
   }, [open]);
-  const signedIn = useCallback(async (token: string) => { await keepToken(token); setVerified(true); await reload().catch(() => {}); }, [reload]);
+  const signedIn = useCallback(async (token: string) => { await keepToken(token); setVerified(true); void syncPush(); await reload().catch(() => {}); }, [reload]);
   const signOut = useCallback(async () => {
+    await forgetPush();
     await api('POST', '/session/end').catch(() => {});
     await keepToken(null);
     opening.current = null;

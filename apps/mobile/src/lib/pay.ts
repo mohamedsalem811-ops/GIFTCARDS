@@ -1,5 +1,5 @@
 import * as WebBrowser from 'expo-web-browser';
-import { Platform } from 'react-native';
+import { Linking, Platform } from 'react-native';
 import { api } from './api';
 
 /**
@@ -11,6 +11,16 @@ export async function startPayment(orderId: string, show: (paymentId: string) =>
   if (r.state === 'PAID') return 'PAID';
   show(r.paymentId);
   if (Platform.OS === 'web') location.assign(r.url);
-  else await WebBrowser.openBrowserAsync(r.url, { toolbarColor: toolbar, showTitle: true }).catch(() => {});
+  else {
+    // On iPhone the payment page is a sheet inside the app, so the link back to the app has to close it.
+    const back = Platform.OS === 'ios' ? Linking.addEventListener('url', closePaymentPage) : null;
+    await WebBrowser.openBrowserAsync(r.url, { toolbarColor: toolbar, controlsColor: '#FF6B35', showTitle: true }).catch(() => {});
+    back?.remove();
+  }
   return 'OPENED';
+}
+
+/** iPhone only: Android's payment page is a separate window that the customer leaves by themselves. */
+export function closePaymentPage(): void {
+  if (Platform.OS === 'ios') void Promise.resolve().then(() => WebBrowser.dismissBrowser()).catch(() => {});
 }
