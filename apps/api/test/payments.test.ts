@@ -311,13 +311,15 @@ describe('store balance and refunds', () => {
     const [a, b] = [await order(s, who), await order(s, who)];
     const pays = await Promise.allSettled([s.payments.payWithBalance(who, a.id), s.payments.payWithBalance(who, b.id)]);
     expect(pays.filter(r => r.status === 'fulfilled')).toHaveLength(1);
-    expect(await s.payments.balance(who)).toBe(0n);
+    expect(await s.payments.balanceView(who)).toMatchObject({ minor: 0, moves: [{ kind: 'PURCHASE', minor: -o.totalMinor }, { kind: 'REFUND', minor: o.totalMinor, order: o.number }] });
   });
 
   it('cannot send the same money back twice by changing the choice', async () => {
     const who = await member(s, '+218921111112');
     const o = await refunded(who);
+    expect((await s.orders.view(who, o.id)).refund).toEqual({ chooseMinor: o.totalMinor, sendingMinor: 0 });
     await s.orders.chooseRefund(who, o.id, 'GATEWAY');
+    expect((await s.orders.view(who, o.id)).refund).toEqual({ chooseMinor: 0, sendingMinor: o.totalMinor });
     await expect(s.orders.chooseRefund(who, o.id, 'BALANCE')).rejects.toMatchObject({ code: 'NOTHING_TO_REFUND' });
     expect(await s.payments.balance(who)).toBe(0n);
   });
@@ -336,7 +338,7 @@ describe('store balance and refunds', () => {
     await s.payments.payWithBalance(who, o.id);
     expect(s.sim.byReference(await reference(s, o.id))!.isEnabled).toBe(false);
     await s.fulfillment.runDue();
-    expect((await s.orders.view(who, o.id)).status).toBe('COMPLETED');
+    expect(await s.orders.view(who, o.id)).toMatchObject({ status: 'COMPLETED', paidMethod: 'رصيد ليبتس كارد' });
   });
 });
 

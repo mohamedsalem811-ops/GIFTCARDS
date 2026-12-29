@@ -41,7 +41,9 @@ CREATE TABLE brands (
   name      text NOT NULL,
   category  text NOT NULL REFERENCES categories(code),
   search    text NOT NULL DEFAULT '',        -- Arabic spellings, e.g. 'بلايستيشن بلاستيشن'
-  redeem_ar text,
+  color     text CHECK (color ~ '^#[0-9A-F]{6}$'),  -- dark enough for white text
+  about_ar  text,
+  redeem_ar text,                            -- one step per line
   terms_ar  text
 );
 
@@ -167,6 +169,7 @@ CREATE TABLE orders (
   CHECK (status NOT IN ('PROCESSING','COMPLETED') OR paid_at IS NOT NULL)
 );
 CREATE INDEX orders_buyer ON orders(buyer_id, created_at DESC);
+CREATE INDEX orders_gift ON orders(gift_phone) WHERE gift_phone IS NOT NULL;
 CREATE INDEX orders_paid ON orders(paid_at) WHERE paid_at IS NOT NULL;
 
 -- One row is one card and one code.
@@ -289,13 +292,15 @@ CREATE TABLE vault_codes (
 CREATE UNIQUE INDEX one_code_per_item ON vault_codes(item_id) WHERE status IN ('RESERVED','SOLD');
 CREATE INDEX vault_pick ON vault_codes(variant_id, face_minor) WHERE status = 'AVAILABLE';
 
-CREATE TABLE code_reveals (
+CREATE TABLE code_reveals (  -- who opened a code, and when
   id          bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   item_id     uuid NOT NULL REFERENCES order_items(id),
   customer_id uuid NOT NULL REFERENCES customers(id),
   ip          text,
   at          timestamptz NOT NULL DEFAULT now()
 );
+
+CREATE INDEX code_reveals_item ON code_reveals(item_id);
 
 -- One refund per card, or per duplicate payment.
 CREATE TABLE refunds (

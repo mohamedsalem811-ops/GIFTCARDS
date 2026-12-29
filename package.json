@@ -14,7 +14,8 @@
     "db:seed": "pnpm --filter @leptis/api run seed",
     "dev:gateway": "pnpm --filter @leptis/api run dev:gateway",
     "start:api": "pnpm --filter @leptis/api run start",
-    "start:worker": "pnpm --filter @leptis/api run start:worker"
+    "start:worker": "pnpm --filter @leptis/api run start:worker",
+    "start:web": "pnpm --filter @leptis/web run start"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

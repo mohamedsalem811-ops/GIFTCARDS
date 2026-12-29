@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import type { CreateOrder, ItemStatus, OrderStatus, OrderView } from '@leptis/contracts';
+import type { CardView, CreateOrder, GiftView, ItemStatus, OrderStatus, OrderView } from '@leptis/contracts';
 import type { Session } from './auth.js';
 import type { CatalogService, QuotedLine } from './catalog.js';
 import { type Db, isUnique, type Q } from './db.js';
@@ -22,6 +22,27 @@ export interface OrderRow {
   status: OrderStatus;
   paid_at: Date | null;
 }
+
+interface CardRow {
+  id: string;
+  name: string;
+  region: string;
+  image_key: string | null;
+  slug: string;
+  redeem_ar: string | null;
+  face_ccy: string;
+  face_minor: bigint;
+  price_minor: bigint;
+  status: ItemStatus;
+  opened: boolean;
+}
+const cardsSql = `SELECT i.id, b.name, p.region, p.image_key, b.slug || '-' || lower(p.region) slug, b.redeem_ar, v.face_ccy, i.face_minor, i.price_minor, i.status,
+    EXISTS (SELECT 1 FROM code_reveals c WHERE c.item_id=i.id) opened
+  FROM order_items i JOIN variants v ON v.id=i.variant_id JOIN products p ON p.id=v.product_id JOIN brands b ON b.id=p.brand_id
+  WHERE i.order_id=$1 ORDER BY b.name, i.face_minor, i.id`;
+const cardView = (i: CardRow): CardView => ({
+  id: i.id, name: i.name, region: i.region, imageKey: i.image_key, currency: i.face_ccy, faceMinor: Number(i.face_minor), status: i.status, opened: i.opened, redeemAr: i.redeem_ar,
+});
 
 export const orderNumber = (n: bigint): string => `LC-${n}`;
 
@@ -114,7 +135,7 @@ export class OrdersService {
     const r = await this.db.one<{ id: string; request_hash: Buffer }>('SELECT id, request_hash FROM orders WHERE buyer_id=$1 AND idempotency_key=$2', [buyer, key]);
     if (!r) return null;
     if (!r.request_hash.equals(requestHash)) throw new AppError('IDEMPOTENCY_CONFLICT', 409);
-    return this.view({ customerId: buyer, verified: false }, r.id);
+    return this.view({ customerId: buyer }, r.id);
   }
 
   /** Asks before the customer pays, so nobody pays for a card that has run out. */
@@ -147,19 +168,34 @@ export class OrdersService {
     }
   }
 
-  async view(session: Session, orderId: string): Promise<OrderView> {
-    const o = await this.db.one<OrderRow & { created_at: Date; paid_method: string | null }>(
-      `SELECT o.*, (SELECT paid_method FROM payment_attempts a WHERE a.order_id=o.id AND a.status IN ('PAID','PAID_LATE') LIMIT 1) paid_method
+  async view(session: Pick<Session, 'customerId'>, orderId: string): Promise<OrderView> {
+    const o = await this.db.one<OrderRow & { created_at: Date; gift_phone: string | null; paid_method: string | null; choose: string; sending: string }>(
+      `SELECT o.*, CASE WHEN o.paid_at IS NOT NULL AND NOT EXISTS (SELECT 1 FROM payment_attempts a WHERE a.order_id=o.id AND a.status IN ('PAID','PAID_LATE'))
+                THEN 'رصيد ليبتس كارد'
+                ELSE (SELECT paid_method FROM payment_attempts a WHERE a.order_id=o.id AND a.status IN ('PAID','PAID_LATE') LIMIT 1) END paid_method,
+              (SELECT coalesce(sum(amount_minor),0)::text FROM refunds r WHERE r.order_id=o.id AND r.status='PENDING' AND r.destination IS NULL) choose,
+              (SELECT coalesce(sum(amount_minor),0)::text FROM refunds r WHERE r.order_id=o.id AND r.status='PENDING' AND r.destination IS NOT NULL) sending
        FROM orders o WHERE o.id=$1 AND o.buyer_id=$2`, [orderId, session.customerId]);
     if (!o) throw new AppError('NOT_FOUND', 404);
-    const items = await this.db.query<{ id: string; name: string; region: string; image_key: string | null; face_ccy: string; face_minor: bigint; price_minor: bigint; status: ItemStatus }>(
-      `SELECT i.id, b.name, p.region, p.image_key, v.face_ccy, i.face_minor, i.price_minor, i.status FROM order_items i
-       JOIN variants v ON v.id=i.variant_id JOIN products p ON p.id=v.product_id JOIN brands b ON b.id=p.brand_id WHERE i.order_id=$1 ORDER BY b.name, i.face_minor, i.id`, [orderId]);
+    const items = await this.db.query<CardRow>(cardsSql, [orderId]);
     return {
       id: o.id, number: orderNumber(o.number), status: o.status, totalMinor: Number(o.total_minor), priceExpiresAt: o.price_expires.toISOString(),
-      createdAt: o.created_at.toISOString(), paidMethod: o.paid_method,
-      items: items.map(i => ({ id: i.id, name: i.name, region: i.region, imageKey: i.image_key, currency: i.face_ccy, faceMinor: Number(i.face_minor), priceMinor: Number(i.price_minor), status: i.status })),
+      createdAt: o.created_at.toISOString(), paidMethod: o.paid_method, giftTo: o.gift_phone,
+      refund: { chooseMinor: Number(o.choose), sendingMinor: Number(o.sending) },
+      items: items.map(i => ({ ...cardView(i), priceMinor: Number(i.price_minor), productSlug: i.slug })),
     };
+  }
+
+  /** Cards other people sent to this verified number. Shows neither the price nor the sender's number. */
+  async gifts(session: Session): Promise<GiftView[]> {
+    if (!session.phone) return [];
+    const orders = await this.db.query<{ id: string; first_name: string; last_name: string; gift_message: string | null }>(
+      `SELECT id, first_name, last_name, gift_message FROM orders WHERE gift_phone=$1 AND paid_at IS NOT NULL ORDER BY paid_at DESC LIMIT 50`, [session.phone]);
+    const all = await Promise.all(orders.map(async o => ({
+      orderId: o.id, from: `${o.first_name} ${o.last_name}`, message: o.gift_message,
+      items: (await this.db.query<CardRow>(cardsSql, [o.id])).filter(i => i.status === 'DELIVERED').map(cardView),
+    })));
+    return all.filter(g => g.items.length > 0);
   }
 
   async list(session: Session): Promise<OrderView[]> {
@@ -167,11 +203,11 @@ export class OrdersService {
     return Promise.all(rows.map(r => this.view(session, r.id)));
   }
 
-  /** Shows a delivered code to the buyer and records that it was seen. */
+  /** Shows a delivered code to the buyer, or to the person it was sent to, and records that it was seen. */
   async reveal(session: Session, orderId: string, itemId: string, ip: string | null): Promise<Record<string, string>> {
     const c = await this.db.one<{ id: string; ciphertext: Buffer; wrapped_key: Buffer }>(
       `SELECT v.id, v.ciphertext, v.wrapped_key FROM order_items i JOIN orders o ON o.id=i.order_id JOIN vault_codes v ON v.item_id=i.id AND v.status='SOLD'
-       WHERE i.id=$1 AND o.id=$2 AND o.buyer_id=$3 AND i.status='DELIVERED'`, [itemId, orderId, session.customerId]);
+       WHERE i.id=$1 AND o.id=$2 AND (o.buyer_id=$3 OR o.gift_phone=$4) AND i.status='DELIVERED'`, [itemId, orderId, session.customerId, session.phone]);
     if (!c) throw new AppError('NOT_FOUND', 404);
     const payload = await this.vault.open(c.id, c.ciphertext, c.wrapped_key);
     await this.db.query('INSERT INTO code_reveals(item_id, customer_id, ip) VALUES($1,$2,$3)', [itemId, session.customerId, ip]);

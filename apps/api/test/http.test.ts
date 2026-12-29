@@ -65,6 +65,41 @@ describe('http', () => {
   });
 });
 
+describe('gifts', () => {
+  it('open only for the number they were sent to, without the price', async () => {
+    const buyer = await visitor(s);
+    const o = await s.orders.create(buyer, randomUUID(), { ...basket([await card(s, 'apple-us', 10)]), firstName: 'evil.com 091', gift: { phone: '+218927778888', message: 'كل عام وانت بخير' } });
+    const { paymentId } = await s.payments.startEzone(buyer, o.id);
+    const friend = await member(s, '+218927778888');
+    expect(await s.orders.gifts(friend)).toEqual([]);
+    s.sim.pay(await reference(s, o.id));
+    await s.payments.confirm(paymentId);
+    await s.fulfillment.runDue();
+    await s.notifications.runDue();
+    const sms = s.texts.filter(t => t.phone === '+218927778888').at(-1)!.text;
+    expect(sms).toMatch(/^evil com بعثلك/);
+
+    const [g] = await s.orders.gifts(friend);
+    expect(g).toMatchObject({ message: 'كل عام وانت بخير', items: [{ name: 'Apple', opened: false }] });
+    expect(JSON.stringify(g)).not.toContain('+2189');
+    expect(JSON.stringify(g)).not.toContain('priceMinor');
+    expect((await s.orders.reveal(friend, o.id, g!.items[0]!.id, null)).code).toMatch(/^TEST-/);
+    expect((await s.orders.gifts(friend))[0]!.items[0]!.opened).toBe(true);
+
+    const other = await member(s, '+218927778889');
+    expect(await s.orders.gifts(other)).toEqual([]);
+    await expect(s.orders.reveal(other, o.id, g!.items[0]!.id, null)).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    await expect(s.orders.view(friend, o.id)).rejects.toMatchObject({ code: 'NOT_FOUND' });
+  });
+});
+
+describe('product page', () => {
+  it('is found by its address', async () => {
+    expect((await call('GET', '/v1/products/playstation-us')).body).toMatchObject({ brand: 'playstation', region: 'US', color: '#00439C' });
+    expect((await call('GET', '/v1/products/nothing-here')).status).toBe(404);
+  });
+});
+
 describe('login', () => {
   it('moves the guest orders of this browser to the account', async () => {
     const guest = await visitor(s);

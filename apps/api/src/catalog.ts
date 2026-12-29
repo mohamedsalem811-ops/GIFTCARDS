@@ -16,6 +16,10 @@ interface Offer {
   variant_id: string;
   product_id: string;
   slug: string;
+  brand: string;
+  color: string | null;
+  about_ar: string | null;
+  search: string;
   name: string;
   category: string;
   region: string;
@@ -52,7 +56,7 @@ export class CatalogService {
   private offers(q: Q, c: Pricing, where: string, params: unknown[]): Promise<Offer[]> {
     const n = params.length;
     return q.query<Offer>(
-      `SELECT v.id variant_id, p.id product_id, b.slug || '-' || lower(p.region) slug, b.name, b.category, p.region, p.image_key,
+      `SELECT v.id variant_id, p.id product_id, b.slug || '-' || lower(p.region) slug, b.slug brand, b.color, b.about_ar, b.search, b.name, b.category, p.region, p.image_key,
               b.redeem_ar, b.terms_ar, v.face_ccy, v.min_minor, v.max_minor,
               coalesce(p.margin_bps, cat.margin_bps, $${n + 1}::int) margin_bps, src.cost_ratio, stock.vault_cost
        FROM variants v JOIN products p ON p.id=v.product_id JOIN brands b ON b.id=p.brand_id JOIN categories cat ON cat.code=b.category
@@ -87,12 +91,12 @@ export class CatalogService {
     return group(rows, (o, face) => this.unit(o, face, c));
   }
 
-  async product(id: string): Promise<ProductDetail> {
+  async product(slug: string): Promise<ProductDetail> {
     const c = await pricingContext(this.db);
-    const rows = await this.offers(this.db, c, 'p.id=$1', [id]);
+    const rows = await this.offers(this.db, c, `b.slug || '-' || lower(p.region) = $1`, [slug]);
     const [p] = group(rows, (o, face) => this.unit(o, face, c));
     if (!p) throw new AppError('NOT_FOUND', 404);
-    return { ...p, redeemAr: rows[0]!.redeem_ar, termsAr: rows[0]!.terms_ar };
+    return { ...p, color: rows[0]!.color, aboutAr: rows[0]!.about_ar, redeemAr: rows[0]!.redeem_ar, termsAr: rows[0]!.terms_ar };
   }
 
   /** Prices lines now. Throws when something cannot be sold. */
@@ -139,7 +143,7 @@ export class CatalogService {
       if (!o) return []; // withdrawn from the shop
       const unit = this.unit(o, r.face_minor, c);
       return [{
-        variantId: r.variant_id, productId: o.product_id, name: o.name, region: o.region, imageKey: o.image_key, currency: o.face_ccy,
+        variantId: r.variant_id, productId: o.product_id, slug: o.slug, name: o.name, region: o.region, imageKey: o.image_key, currency: o.face_ccy,
         faceMinor: Number(r.face_minor), quantity: r.quantity, unitMinor: unit === null ? null : Number(unit),
       }];
     });
@@ -153,7 +157,7 @@ function group(rows: Offer[], unit: (o: Offer, face: bigint) => bigint | null): 
   for (const o of rows) {
     let p = out.get(o.product_id);
     if (!p) {
-      p = { id: o.product_id, slug: o.slug, name: o.name, category: o.category, region: o.region, imageKey: o.image_key, fromMinor: null, variants: [] };
+      p = { id: o.product_id, slug: o.slug, brand: o.brand, name: o.name, category: o.category, region: o.region, imageKey: o.image_key, fromMinor: null, searchText: o.search, variants: [] };
       out.set(o.product_id, p);
     }
     const price = unit(o, o.min_minor);

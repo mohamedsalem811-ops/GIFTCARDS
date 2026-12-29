@@ -58,9 +58,9 @@ class ShopController {
     return this.s.catalog.list(parse(catalogQuery, query));
   }
 
-  @Get('products/:id')
-  product(@Param('id', ParseUUIDPipe) id: string) {
-    return this.s.catalog.product(id);
+  @Get('products/:slug')
+  product(@Param('slug') slug: string) {
+    return this.s.catalog.product(slug);
   }
 
   @Get('payment-methods')
@@ -68,9 +68,11 @@ class ShopController {
     return this.s.payments.methods();
   }
 
+  /** A visitor without a session simply has an empty cart. */
   @Get('cart')
   async cart(@Req() req: Request) {
-    return this.s.catalog.cart((await signedIn(this.s, req)).customerId);
+    const session = await this.s.auth.session(token(req));
+    return session ? this.s.catalog.cart(session.customerId) : { items: [], totalMinor: 0 };
   }
 
   @Put('cart/items')
@@ -124,7 +126,12 @@ class ShopController {
 
   @Get('balance')
   async balance(@Req() req: Request) {
-    return { minor: Number(await this.s.payments.balance(await signedIn(this.s, req))) };
+    return this.s.payments.balanceView(await signedIn(this.s, req));
+  }
+
+  @Get('gifts')
+  async gifts(@Req() req: Request) {
+    return this.s.orders.gifts(await signedIn(this.s, req));
   }
 }
 

@@ -148,7 +148,8 @@ export class FulfillmentService {
   }
 
   private async delivered(q: Q, item: Item, costCents: bigint, from: string): Promise<void> {
-    const o = await q.one<{ number: bigint; phone: string }>('SELECT number, phone FROM orders WHERE id=$1 FOR UPDATE', [item.order_id]);
+    const o = await q.one<{ number: bigint; phone: string; gift_phone: string | null; first_name: string }>(
+      'SELECT number, phone, gift_phone, first_name FROM orders WHERE id=$1 FOR UPDATE', [item.order_id]);
     await q.query(`UPDATE order_items SET status='DELIVERED' WHERE id=$1`, [item.id]);
     const lyd = costInLyd(costCents, item.rate_micro);
     const lines: Line[] = [
@@ -163,6 +164,7 @@ export class FulfillmentService {
     await post(q, `deliver:${item.id}`, lines);
     await settleOrder(q, item.order_id);
     await notify(q, `ready:${item.order_id}`, o!.phone, 'READY', { order: orderNumber(o!.number) });
+    if (o!.gift_phone) await notify(q, `gift:${item.order_id}`, o!.gift_phone, 'GIFT', { from: o!.first_name });
   }
 
   private giveUp(item: Item): Promise<void> {

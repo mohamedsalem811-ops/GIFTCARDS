@@ -1,5 +1,5 @@
 import { evaluateLink, EzoneClient, EzoneError, ezoneSignatureOk, includedMethods, type PaymentLink } from '@leptis/payments';
-import type { PaymentMethodsView, PaymentView } from '@leptis/contracts';
+import type { BalanceView, PaymentMethodsView, PaymentView } from '@leptis/contracts';
 import type { Session } from './auth.js';
 import type { CatalogService } from './catalog.js';
 import type { Config } from './config.js';
@@ -367,6 +367,19 @@ export class PaymentsService {
 
   async balance(session: Session): Promise<bigint> {
     return -(await balanceOf(this.db, acc.balance(session.customerId)));
+  }
+
+  async balanceView(session: Session): Promise<BalanceView> {
+    const rows = await this.db.query<{ minor: bigint; at: Date; refund: boolean; number: bigint }>(
+      `SELECT -e.minor minor, t.at, t.event_key LIKE 'refund:%' refund, o.number FROM ledger_entries e
+       JOIN ledger_accounts a ON a.id=e.account_id JOIN ledger_tx t ON t.id=e.tx_id
+       LEFT JOIN refunds r ON t.event_key='refund:' || r.id
+       JOIN orders o ON o.id=r.order_id OR t.event_key='balance-pay:' || o.id
+       WHERE a.code=$1 AND a.ccy='LYD' ORDER BY e.id DESC LIMIT 50`, [acc.balance(session.customerId)]);
+    return {
+      minor: Number(await this.balance(session)),
+      moves: rows.map(r => ({ kind: r.refund ? 'REFUND' : 'PURCHASE', minor: Number(r.minor), order: orderNumber(r.number), at: r.at.toISOString() })),
+    };
   }
 
   async payWithBalance(session: Session, orderId: string): Promise<void> {

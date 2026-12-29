@@ -14,6 +14,8 @@ export class ConsoleSms implements SmsSender {
 export interface Session {
   customerId: string;
   verified: boolean;
+  /** Only after it was proven by code. */
+  phone: string | null;
 }
 
 const SESSION_DAYS = 90;
@@ -47,7 +49,7 @@ export class AuthService {
        WHERE s.token_hash=$1 AND s.expires_at > now()`, [hash(token)]);
     if (!r) return null;
     if (r.is_blocked) throw new AppError('BLOCKED', 403);
-    return { customerId: r.customer_id, verified: r.phone !== null };
+    return { customerId: r.customer_id, verified: r.phone !== null, phone: r.phone };
   }
 
   async logout(token: string): Promise<void> {

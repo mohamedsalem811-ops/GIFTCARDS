@@ -59,19 +59,24 @@ export interface VariantView {
 export interface ProductView {
   id: string;
   slug: string;
+  brand: string;
   name: string;
   category: string;
   region: string;
   imageKey: string | null;
   fromMinor: number | null;
+  /** Other spellings people search with. */
+  searchText: string;
   variants: VariantView[];
 }
 export interface ProductDetail extends ProductView {
+  color: string | null;
+  aboutAr: string | null;
   redeemAr: string | null;
   termsAr: string | null;
 }
 export interface CartView {
-  items: { variantId: string; productId: string; name: string; region: string; imageKey: string | null; currency: string; faceMinor: number; quantity: number; unitMinor: number | null }[];
+  items: { variantId: string; productId: string; slug: string; name: string; region: string; imageKey: string | null; currency: string; faceMinor: number; quantity: number; unitMinor: number | null }[];
   totalMinor: number | null;
 }
 export interface OrderView {
@@ -82,7 +87,32 @@ export interface OrderView {
   priceExpiresAt: string;
   createdAt: string;
   paidMethod: string | null;
-  items: { id: string; name: string; region: string; imageKey: string | null; currency: string; faceMinor: number; priceMinor: number; status: ItemStatus }[];
+  giftTo: string | null;
+  /** Money owed to the customer: waiting for their choice, or on its way back through the gateway. */
+  refund: { chooseMinor: number; sendingMinor: number };
+  items: (CardView & { priceMinor: number; productSlug: string })[];
+}
+export interface CardView {
+  id: string;
+  name: string;
+  region: string;
+  imageKey: string | null;
+  currency: string;
+  faceMinor: number;
+  status: ItemStatus;
+  /** The code was opened at least once. */
+  opened: boolean;
+  redeemAr: string | null;
+}
+export interface GiftView {
+  orderId: string;
+  from: string;
+  message: string | null;
+  items: CardView[];
+}
+export interface BalanceView {
+  minor: number;
+  moves: { kind: 'REFUND' | 'PURCHASE'; minor: number; order: string; at: string }[];
 }
 export interface PaymentMethodsView {
   ezone: { available: boolean; logos: { key: string; name: string }[] };

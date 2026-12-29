@@ -21,6 +21,24 @@ const brands: Brand[] = [
   ['TWITCH-US', 'twitch', 'Twitch', 'media', 'US', 'twitch', 'تويتش'],
   ['VALORANT-US', 'valorant', 'Valorant', 'games', 'US', 'valorant', 'فالورانت'],
 ];
+const wallet = (where: string, what: string) => `${where}\n${what}\nألصق الكود وأكّد، والرصيد ينضاف لحسابك.`;
+/** Example texts. The real ones come from the supplier's own terms for each card. */
+const texts: Record<string, [color: string, about: string, redeem: string]> = {
+  playstation: ['#00439C', 'تعبّي محفظة PlayStation Store بالقيمة اللي تختارها. تقدر تشري بيها ألعاب PS5 وPS4 والإضافات واشتراك PlayStation Plus.', wallet('افتح PlayStation Store من الجهاز ولا من الموقع.', 'من القائمة اختار «استرداد الكود».')],
+  apple: ['#1D1D1F', 'رصيد لحساب Apple. تشري بيه تطبيقات وألعاب واشتراكات ومساحة iCloud.', wallet('افتح App Store واضغط على صورتك.', 'اختار «استرداد بطاقة هدايا أو كود».')],
+  steam: ['#16202D', 'رصيد لمحفظة Steam. تشري بيه ألعاب الكمبيوتر والإضافات.', wallet('افتح Steam وادخل بحسابك.', 'من قائمة «الألعاب» اختار «استرداد كود محفظة Steam».')],
+  'google-play': ['#01573B', 'رصيد لحساب Google Play. تشري بيه تطبيقات وألعاب ومشتريات داخلها.', wallet('افتح تطبيق Google Play واضغط على صورتك.', 'اختار «الدفعات والاشتراكات»، وبعدها «استرداد الكود».')],
+  xbox: ['#0E5A0E', 'رصيد لحساب Microsoft. تشري بيه ألعاب Xbox والإضافات والاشتراكات.', wallet('افتح المتجر في جهاز Xbox، ولا ادخل لحساب Microsoft.', 'اختار «استرداد كود».')],
+  roblox: ['#232527', 'رصيد لحساب Roblox. تشري بيه Robux ولا اشتراك Premium.', wallet('ادخل لحسابك في موقع Roblox.', 'افتح صفحة Gift Cards واختار Redeem.')],
+  netflix: ['#831010', 'رصيد لحساب Netflix يندفع بيه الاشتراك كل شهر.', wallet('ادخل لحسابك في موقع Netflix.', 'افتح صفحة استرداد بطاقة الهدايا.')],
+  spotify: ['#0F5C2E', 'اشتراك Spotify Premium من غير إعلانات. ما يخدمش مع اشتراك العائلة.', wallet('ادخل لحسابك في موقع Spotify.', 'افتح صفحة Redeem.')],
+  'nintendo-eshop': ['#A5000F', 'رصيد لمتجر Nintendo eShop. تشري بيه ألعاب Switch والإضافات.', wallet('افتح Nintendo eShop من الجهاز.', 'اختار «Enter Code».')],
+  discord: ['#404EED', 'هدية Discord Nitro لحسابك.', 'افتح Discord وادخل بحسابك.\nمن الإعدادات اختار «Gift Inventory».\nألصق الكود وأكّد.'],
+  twitch: ['#5C16C5', 'رصيد لحساب Twitch. تشترك بيه في القنوات اللي تحبها.', wallet('ادخل لحسابك في موقع Twitch.', 'افتح صفحة Redeem.')],
+  valorant: ['#A8222D', 'رصيد لحساب Riot. تشري بيه نقاط Valorant.', wallet('افتح اللعبة وادخل للمتجر.', 'اختار «Prepaid Cards & Codes».')],
+  'pubg-mobile': ['#3B2F14', 'شدّات لحسابك في PUBG Mobile. تحتاج رقم اللاعب متاعك.', 'خود رقم اللاعب من صفحتك في اللعبة.\nافتح صفحة الشحن الرسمية للعبة.\nاكتب رقم اللاعب، وألصق الكود وأكّد.'],
+  'free-fire': ['#5B2A0A', 'جواهر لحسابك في Free Fire. تحتاج رقم اللاعب متاعك.', 'خود رقم اللاعب من صفحتك في اللعبة.\nافتح صفحة الشحن الرسمية للعبة.\nاكتب رقم اللاعب، وألصق الكود وأكّد.'],
+};
 const methods: [number, string, string][] = [
   [1, 'moamalat', 'معاملات'], [2, 'sadad', 'سداد'], [3, 'mobicash', 'موبي كاش'], [4, 'edfali', 'ادفعلي'], [5, 'masrafy', 'مصرفي باي'],
   [6, 'sahara', 'صحارى باي'], [7, 'onepay', 'ون باي'], [8, 'yussor', 'يسر باي'], [9, 'tadawul', 'تداول'], [10, 'numo', 'نمو باي'],
@@ -34,7 +52,10 @@ export async function seed(s: Services): Promise<void> {
   await s.suppliers.sync('simulated');
   const items = demoCatalog();
   for (const [n, [sku, slug, name, category, region, image, search]] of brands.entries()) {
-    const b = await db.one<{ id: string }>('INSERT INTO brands(slug, name, category, search) VALUES($1,$2,$3,$4) ON CONFLICT (slug) DO UPDATE SET search=EXCLUDED.search RETURNING id', [slug, name, category, search]);
+    const b = await db.one<{ id: string }>(
+      `INSERT INTO brands(slug, name, category, search, color, about_ar, redeem_ar, terms_ar) VALUES($1,$2,$3,$4,$5,$6,$7,'الكود يُستعمل مرة وحدة، وما يترجعش بعد ما تكشفه إلا لو ما خدمش.')
+       ON CONFLICT (slug) DO UPDATE SET search=EXCLUDED.search, color=EXCLUDED.color, about_ar=EXCLUDED.about_ar, redeem_ar=EXCLUDED.redeem_ar RETURNING id`,
+      [slug, name, category, search, ...texts[slug]!]);
     const p = await db.one<{ id: string }>(
       `INSERT INTO products(service, brand_id, region, image_key, sort, is_active) VALUES('GIFT_CARD',$1,$2,$3,$4,true)
        ON CONFLICT (service, brand_id, region) DO UPDATE SET image_key=EXCLUDED.image_key RETURNING id`, [b!.id, region, image, n]);
